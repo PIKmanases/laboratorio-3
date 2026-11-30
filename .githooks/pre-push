@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Bloquea push a refs/heads/main: los cambios entran por PR.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "✗ Push directo a 'main' no permitido. Sube una rama y abre un PR." >&2
+    exit 1
+  fi
+done

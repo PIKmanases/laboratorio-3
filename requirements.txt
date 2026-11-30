@@ -1,0 +1,21 @@
+# LLM / orquestación
+langchain>=0.3
+langchain-core>=0.3
+langchain-anthropic>=0.3
+pydantic>=2.7
+
+# API
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Experimentos y evaluación
+mlflow>=2.16
+pandas>=2.2
+
+# Utilidades
+python-dotenv>=1.0
+httpx>=0.27
+
+# Desarrollo
+pytest>=8.0
+ruff>=0.6
