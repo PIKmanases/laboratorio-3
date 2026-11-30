@@ -3,6 +3,7 @@ langchain>=0.3
 langchain-core>=0.3
 langchain-anthropic>=0.3
 pydantic>=2.7
+pyarrow>=15
 
 # API
 fastapi>=0.115
