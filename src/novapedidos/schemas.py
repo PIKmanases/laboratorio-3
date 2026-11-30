@@ -2,13 +2,12 @@
 
 Tres capas:
 
-1. **Datos maestros** (`Producto`, `Cliente`, `EscalaDescuento`, `LineaHistorial`): lo que
-   viene de `datos/*.parquet`.
+1. **Datos maestros**: dataclasses simples en `reglas.py`, cargadas por `datos.py`.
 2. **Extracción** (`Extraccion`, `ItemExtraido`): lo único que decide el LLM. Solo interpreta
    el mensaje; no calcula precios, descuentos, crédito ni fechas.
 3. **Pedido** (`Solicitud`, `Pedido` y sus partes): la salida final, calculada por las reglas
-   deterministas de `reglas.py` según `politicas.md`. Coincide con el campo `esperado` de
-   `ejemplos/mensajes_dev.jsonl`.
+   deterministas de `reglas.py` y `pedido.py` según `politicas.md`. Coincide con el campo
+   `esperado` de `ejemplos/mensajes_dev.jsonl`.
 """
 
 from __future__ import annotations
@@ -69,47 +68,6 @@ class Accion(str, Enum):
     AGREGAR = "agregar"  # suma a lo ya pedido
     CORREGIR = "corregir"  # "no, mejor que sean 5": reemplaza la cantidad
     QUITAR = "quitar"  # "pero sin las papalinas": elimina la línea
-
-
-# --------------------------------------------------------------------------- datos maestros
-
-
-class Producto(_Modelo):
-    sku: str
-    nombre: str
-    marca: str
-    categoria: str
-    presentacion: str
-    unidad_venta: str
-    unidades_por_empaque: int = Field(gt=0)
-    precio: Decimal = Field(gt=0)
-    disponible: bool
-    sustituto_sku: str | None = None
-
-
-class Cliente(_Modelo):
-    cliente_id: str
-    nombre_tienda: str
-    propietario: str
-    municipio: str
-    dias_visita: list[str] = Field(min_length=1)  # ["lunes", "jueves"]
-    limite_credito: Decimal = Field(ge=0)
-    saldo_pendiente: Decimal = Field(ge=0)
-
-
-class EscalaDescuento(_Modelo):
-    categoria: str
-    cantidad_minima: int = Field(gt=0)
-    descuento_pct: int = Field(ge=0, le=100)
-
-
-class LineaHistorial(_Modelo):
-    pedido_id: str
-    cliente_id: str
-    fecha_entrega: date
-    sku: str
-    cantidad: int = Field(gt=0)
-    estado: str  # "entregado" | "cancelado"
 
 
 # --------------------------------------------------------------------------- extracción (LLM)

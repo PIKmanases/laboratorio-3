@@ -1,50 +1,70 @@
-"""Carga de los datos maestros desde `datos/*.parquet`."""
+"""Carga de los datos maestros desde `datos/*.parquet` (única capa que usa pandas)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
 
-from .schemas import Cliente, EscalaDescuento, LineaHistorial, Producto
+from .reglas import Cliente, Datos, Escala, LineaHistorial, Producto
 
 DIR_DATOS = Path(__file__).resolve().parents[2] / "datos"
 
-
-@dataclass(frozen=True)
-class Datos:
-    productos: dict[str, Producto]
-    clientes: dict[str, Cliente]
-    escala: list[EscalaDescuento]
-    historial: list[LineaHistorial]
-    sinonimos: dict[str, list[str]]  # sku -> alias conocidos (no exhaustivo)
+_DIAS = {
+    "lunes": 0,
+    "martes": 1,
+    "miércoles": 2,
+    "jueves": 3,
+    "viernes": 4,
+    "sábado": 5,
+    "domingo": 6,
+}
 
 
 def _filas(df: pd.DataFrame) -> list[dict]:
-    # `None` en lugar de NaN para que Pydantic acepte los opcionales.
+    # `None` en lugar de NaN para los opcionales.
     return df.astype(object).where(df.notna(), None).to_dict("records")
 
 
 def cargar_datos(directorio: Path = DIR_DATOS) -> Datos:
-    leer = lambda nombre: pd.read_parquet(directorio / f"{nombre}.parquet")  # noqa: E731
+    def leer(nombre: str) -> list[dict]:
+        return _filas(pd.read_parquet(directorio / f"{nombre}.parquet"))
 
-    productos = [Producto(**f) for f in _filas(leer("productos"))]
-    clientes = []
-    for f in _filas(leer("clientes")):
-        f["dias_visita"] = [d.strip() for d in f["dias_visita"].split(",")]
-        clientes.append(Cliente(**f))
-    escala = [EscalaDescuento(**f) for f in _filas(leer("precios_escala"))]
-    historial = [LineaHistorial(**f) for f in _filas(leer("historial_pedidos"))]
-
-    sinonimos: dict[str, list[str]] = {}
-    for f in _filas(leer("sinonimos")):
-        sinonimos.setdefault(f["sku"], []).append(f["alias"])
-
-    return Datos(
-        productos={p.sku: p for p in productos},
-        clientes={c.cliente_id: c for c in clientes},
-        escala=escala,
-        historial=historial,
-        sinonimos=sinonimos,
+    productos = {
+        f["sku"]: Producto(
+            sku=f["sku"],
+            nombre=f["nombre"],
+            categoria=f["categoria"],
+            unidades_por_empaque=int(f["unidades_por_empaque"]),
+            precio=Decimal(str(f["precio"])),
+            disponible=bool(f["disponible"]),
+            sustituto_sku=f["sustituto_sku"],
+        )
+        for f in leer("productos")
+    }
+    clientes = {
+        f["cliente_id"]: Cliente(
+            cliente_id=f["cliente_id"],
+            dias_visita=tuple(_DIAS[d.strip().lower()] for d in f["dias_visita"].split(",")),
+            limite_credito=Decimal(str(f["limite_credito"])),
+            saldo_pendiente=Decimal(str(f["saldo_pendiente"])),
+        )
+        for f in leer("clientes")
+    }
+    escala = tuple(
+        Escala(f["categoria"], int(f["cantidad_minima"]), int(f["descuento_pct"]))
+        for f in leer("precios_escala")
     )
+    historial = tuple(
+        LineaHistorial(
+            pedido_id=f["pedido_id"],
+            cliente_id=f["cliente_id"],
+            fecha_entrega=pd.Timestamp(f["fecha_entrega"]).date(),
+            sku=f["sku"],
+            cantidad=int(f["cantidad"]),
+            estado=f["estado"],
+        )
+        for f in leer("historial_pedidos")
+    )
+    return Datos(productos=productos, clientes=clientes, escala=escala, historial=historial)

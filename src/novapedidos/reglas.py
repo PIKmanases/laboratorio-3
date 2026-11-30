@@ -1,60 +1,85 @@
-"""Reglas de negocio deterministas (`politicas.md`).
+"""Reglas de negocio puras (`politicas.md`).
 
-El LLM solo produce una `Extraccion`; todo lo que sigue (conversión de unidades, "lo de
-siempre", agotados y sustitutos, precios, descuentos, crédito, fecha de entrega y estado)
-se calcula aquí, sin LLM, para que sea verificable y reproducible.
+Este módulo no importa pandas, Pydantic, LangChain ni FastAPI: solo la biblioteca estándar.
+Las funciones reciben números, fechas y dataclasses simples y devuelven resultados, sin
+leer archivos ni red, así que sus pruebas corren en milisegundos.
+
+El ensamblado del `Pedido` completo vive en `pedido.py`; la carga de datos, en `datos.py`.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-
-from .datos import Datos
-from .schemas import (
-    Accion,
-    EscalaDescuento,
-    Estado,
-    Extraccion,
-    ItemExtraido,
-    Linea,
-    LineaHistorial,
-    MotivoPendiente,
-    MotivoRevision,
-    Pedido,
-    Pendiente,
-    Producto,
-    Sustitucion,
-    UnidadPedida,
-)
 
 HORA_CORTE = 14  # §7: desde las 14:00 el pedido cuenta como recibido al día siguiente
 UNIDADES_POR_DOCENA = 12
 
-_DIAS = {
-    "lunes": 0,
-    "martes": 1,
-    "miércoles": 2,
-    "jueves": 3,
-    "viernes": 4,
-    "sábado": 5,
-    "domingo": 6,
-}
+
+# --------------------------------------------------------------------------- datos simples
 
 
-class ClienteDesconocido(KeyError):
-    """El `cliente_id` no existe en `clientes.parquet`."""
+@dataclass(frozen=True)
+class Producto:
+    sku: str
+    nombre: str
+    categoria: str
+    unidades_por_empaque: int
+    precio: Decimal  # Decimal, no float: el redondeo de dinero debe ser exacto
+    disponible: bool
+    sustituto_sku: str | None = None
+
+
+@dataclass(frozen=True)
+class Cliente:
+    cliente_id: str
+    dias_visita: tuple[int, ...]  # 0=lunes ... 6=domingo (como date.weekday())
+    limite_credito: Decimal
+    saldo_pendiente: Decimal
+
+
+@dataclass(frozen=True)
+class Escala:
+    """Un tramo de descuento: desde `cantidad_minima` unidades de venta, `descuento_pct`."""
+
+    categoria: str
+    cantidad_minima: int
+    descuento_pct: int
+
+
+@dataclass(frozen=True)
+class LineaHistorial:
+    pedido_id: str
+    cliente_id: str
+    fecha_entrega: date
+    sku: str
+    cantidad: int
+    estado: str  # "entregado" | "cancelado"
+
+
+@dataclass(frozen=True)
+class Datos:
+    """Datos maestros ya cargados (ver `datos.cargar_datos`)."""
+
+    productos: Mapping[str, Producto]
+    clientes: Mapping[str, Cliente]
+    escala: tuple[Escala, ...]
+    historial: tuple[LineaHistorial, ...]
 
 
 # --------------------------------------------------------------------------- §7 fecha
 
 
-def fecha_entrega(dias_visita: list[str], fecha_hora: datetime) -> date:
+def fecha_entrega(dias_visita: Iterable[int], fecha_hora: datetime) -> date:
     """Primera visita de la ruta posterior a la fecha de recepción (sin feriados)."""
+    dias = set(dias_visita)
+    if not dias:
+        raise ValueError("el cliente no tiene días de visita")
     recibido = fecha_hora.date()
     if fecha_hora.hour >= HORA_CORTE:
         recibido += timedelta(days=1)
-    dias = {_DIAS[d.strip().lower()] for d in dias_visita}
     dia = recibido + timedelta(days=1)
     while dia.weekday() not in dias:
         dia += timedelta(days=1)
@@ -64,17 +89,9 @@ def fecha_entrega(dias_visita: list[str], fecha_hora: datetime) -> date:
 # --------------------------------------------------------------------------- §2 cantidades
 
 
-def a_unidades_venta(producto: Producto, cantidad: int | None, unidad: UnidadPedida) -> int | None:
-    """Convierte lo pedido a unidades de venta; `None` si la conversión no es exacta.
-
-    Sin cantidad se asume 1 unidad de venta. Nunca se redondea.
-    """
-    if cantidad is None:
-        return 1
-    if unidad is UnidadPedida.VENTA:
-        return cantidad
-    sueltas = cantidad * (UNIDADES_POR_DOCENA if unidad is UnidadPedida.DOCENAS else 1)
-    cociente, resto = divmod(sueltas, producto.unidades_por_empaque)
+def a_unidades_venta(unidades_sueltas: int, unidades_por_empaque: int) -> int | None:
+    """Convierte unidades sueltas a unidades de venta; `None` si no es exacto (no se redondea)."""
+    cociente, resto = divmod(unidades_sueltas, unidades_por_empaque)
     return cociente if resto == 0 and cociente > 0 else None
 
 
@@ -82,7 +99,7 @@ def a_unidades_venta(producto: Producto, cantidad: int | None, unidad: UnidadPed
 
 
 def ultimo_pedido_entregado(
-    cliente_id: str, historial: list[LineaHistorial]
+    cliente_id: str, historial: Iterable[LineaHistorial]
 ) -> dict[str, int] | None:
     """Líneas del último pedido `entregado` del cliente (los cancelados no cuentan)."""
     propios = [h for h in historial if h.cliente_id == cliente_id and h.estado == "entregado"]
@@ -96,10 +113,21 @@ def ultimo_pedido_entregado(
     return lineas
 
 
+# --------------------------------------------------------------------------- §4 agotados
+
+
+def sustituto_disponible(producto: Producto, productos: Mapping[str, Producto]) -> Producto | None:
+    """El sustituto del producto si existe y está disponible; si no, `None`."""
+    if producto.sustituto_sku is None:
+        return None
+    sustituto = productos.get(producto.sustituto_sku)
+    return sustituto if sustituto is not None and sustituto.disponible else None
+
+
 # --------------------------------------------------------------------------- §5 precios
 
 
-def descuento_pct(categoria: str, cantidad: int, escala: list[EscalaDescuento]) -> int:
+def descuento_pct(categoria: str, cantidad: int, escala: Iterable[Escala]) -> int:
     """Mayor porcentaje de la categoría cuyo mínimo se alcanza; 0 si ninguno."""
     return max(
         (
@@ -122,138 +150,3 @@ def subtotal(cantidad: int, precio: Decimal, descuento: int) -> Decimal:
 
 def excede_credito(saldo_pendiente: Decimal, total: Decimal, limite: Decimal) -> bool:
     return saldo_pendiente + total > limite
-
-
-# --------------------------------------------------------------------------- pedido completo
-
-
-def _resolver_sku(
-    item: ItemExtraido, productos: dict[str, Producto]
-) -> tuple[str | None, Pendiente | None]:
-    """Devuelve el sku único o un pendiente. Nunca inventa un sku."""
-    if item.sku is not None:
-        if item.sku in productos:
-            return item.sku, None
-        return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=item.texto)
-    validos = [c for c in dict.fromkeys(item.candidatos) if c in productos]
-    if len(validos) == 1:
-        return validos[0], None
-    if len(validos) > 1:
-        return None, Pendiente(
-            motivo=MotivoPendiente.PRODUCTO_AMBIGUO, texto=item.texto, opciones=validos
-        )
-    return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=item.texto)
-
-
-def construir_pedido(
-    cliente_id: str, fecha_hora: datetime, extraccion: Extraccion, datos: Datos
-) -> Pedido:
-    """Aplica `politicas.md` a lo que entendió el LLM y devuelve el `Pedido` final."""
-    if not extraccion.es_pedido:
-        return Pedido(estado=Estado.FUERA_DE_ALCANCE)
-
-    cliente = datos.clientes.get(cliente_id)
-    if cliente is None:
-        raise ClienteDesconocido(cliente_id)
-    productos = datos.productos
-
-    pendientes: list[Pendiente] = []
-    pedidas: dict[str, int] = {}  # sku -> unidades de venta, en orden de aparición
-
-    # §3 lo de siempre: base sobre la que se aplican agregados y exclusiones.
-    if extraccion.usa_habitual:
-        habitual = ultimo_pedido_entregado(cliente_id, datos.historial)
-        if habitual is None:
-            pendientes.append(
-                Pendiente(motivo=MotivoPendiente.SIN_HISTORIAL, texto="lo de siempre")
-            )
-        else:
-            pedidas.update(habitual)
-
-    # §1-2 items del mensaje, en orden (las correcciones dependen del orden).
-    for item in extraccion.items:
-        sku, pendiente = _resolver_sku(item, productos)
-        if pendiente is not None:
-            pendientes.append(pendiente)
-            continue
-        if item.accion is Accion.QUITAR:
-            pedidas.pop(sku, None)
-            continue
-        cantidad = a_unidades_venta(productos[sku], item.cantidad, item.unidad)
-        if cantidad is None:
-            pendientes.append(
-                Pendiente(
-                    motivo=MotivoPendiente.CANTIDAD_NO_CONVERTIBLE, texto=item.texto, opciones=[sku]
-                )
-            )
-        elif item.accion is Accion.CORREGIR:
-            pedidas[sku] = cantidad
-        else:
-            pedidas[sku] = pedidas.get(sku, 0) + cantidad
-
-    # §4 agotados: sustituto disponible o pendiente.
-    finales: dict[str, int] = {}
-    sustituciones: list[Sustitucion] = []
-    for sku, cantidad in pedidas.items():
-        producto = productos[sku]
-        entrega = producto
-        if not producto.disponible:
-            sustituto = productos.get(producto.sustituto_sku) if producto.sustituto_sku else None
-            if sustituto is None or not sustituto.disponible:
-                pendientes.append(
-                    Pendiente(
-                        motivo=MotivoPendiente.AGOTADO_SIN_SUSTITUTO,
-                        texto=producto.nombre,
-                        opciones=[sku],
-                    )
-                )
-                continue
-            entrega = sustituto
-            sustituciones.append(
-                Sustitucion(sku_solicitado=sku, sku_entregado=sustituto.sku, cantidad=cantidad)
-            )
-        finales[entrega.sku] = finales.get(entrega.sku, 0) + cantidad
-
-    # §5 precios y descuentos.
-    lineas: list[Linea] = []
-    total = Decimal(0)
-    for sku, cantidad in finales.items():
-        p = productos[sku]
-        desc = descuento_pct(p.categoria, cantidad, datos.escala)
-        sub = subtotal(cantidad, p.precio, desc)
-        total += sub
-        lineas.append(
-            Linea(
-                sku=sku,
-                cantidad=cantidad,
-                precio_unitario=float(p.precio),
-                descuento_pct=desc,
-                subtotal=float(sub),
-            )
-        )
-
-    # §6 crédito + §8 estado.
-    motivos: list[MotivoRevision] = list(
-        dict.fromkeys(MotivoRevision(p.motivo.value) for p in pendientes)
-    )
-    if excede_credito(cliente.saldo_pendiente, total, cliente.limite_credito):
-        motivos.append(MotivoRevision.CREDITO_EXCEDIDO)
-
-    if motivos:
-        estado = Estado.REQUIERE_REVISION
-    elif lineas:
-        estado = Estado.CONFIRMADO
-    else:
-        # Dijo ser pedido pero no quedó nada que entregar ni nada que revisar
-        # (p. ej. quitó todo): equivale a un mensaje sin pedido.
-        return Pedido(estado=Estado.FUERA_DE_ALCANCE)
-
-    return Pedido(
-        estado=estado,
-        lineas=lineas,
-        total=float(total),
-        fecha_entrega=fecha_entrega(cliente.dias_visita, fecha_hora),
-        sustituciones=sustituciones,
-        pendientes=pendientes,
-        motivos_revision=motivos,
-    )
