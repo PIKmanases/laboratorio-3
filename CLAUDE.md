@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Guía para Claude Code en este repositorio.
+
+## Proyecto
+
+**NovaPedidos**: aplicación con LLMs que convierte mensajes informales de WhatsApp de tenderos guatemaltecos en pedidos estructurados, correctos y verificables para NovaDistribuidora (distribuidora mayorista; 40 tiendas; bebidas, abarrotes, golosinas, limpieza y cuidado personal). Es un **proyecto de aprendizaje**: prioriza claridad y evidencia sobre complejidad.
+
+Estado: fase de definición. No hay código de aplicación aún; no construyas nada que no se pida explícitamente.
+
+## Stack
+
+LangChain (orquestación), MLflow (experimentos/evaluación), FastAPI (API), Docker (despliegue). Python 3.11+.
+
+## Reglas de dominio (no negociables)
+
+- **Nunca inventar datos**: producto, cantidad, precio, dirección o crédito que no estén en el mensaje o en las fuentes de datos (catálogo, clientes) no se rellenan. Se pregunta o se escala a revisión humana.
+- Toda salida del modelo es **estructurada y validada** (Pydantic) antes de usarse.
+- Las **políticas de la empresa** (crédito disponible, unidades de venta como fardo/caja/unidad, disponibilidad) se aplican en código determinista, no se delegan al LLM.
+- Los casos con ambigüedad ("lo de siempre" sin historial, producto que coincide con varios, cantidad poco clara) van a **revisión humana**.
+- Entender el español informal de Guatemala: abreviaturas, faltas de ortografía, correcciones a mitad del mensaje ("mejor 3, no 2"), pedidos en varios mensajes, audios transcritos.
+- Todo pedido debe ser **verificable**: cada línea conserva la referencia al fragmento del mensaje que la originó.
+
+## Convenciones
+
+- Idioma: código (identificadores) en inglés o español de forma consistente dentro del módulo; documentación, comentarios y mensajes al cliente en español.
+- Estructura prevista: `src/novapedidos/`, `data/`, `eval/`, `tests/`, `docker/`.
+- Datos **solo sintéticos**. Nunca commitear mensajes reales, claves o `.env`.
+- Dependencias en `requirements.txt`; agregar solo lo que se use.
+- Pruebas con `pytest`; formato/lint con `ruff`.
+- Cada cambio en prompts o modelos se evalúa con el conjunto de `eval/` y se registra en MLflow (parámetros: modelo, versión de prompt; métricas: exactitud de producto, exactitud de cantidad, tasa de escalamiento correcto, tasa de datos inventados).
+
+## Comandos (previstos)
+
+```bash
+pip install -r requirements.txt
+pytest
+ruff check .
+uvicorn novapedidos.api:app --reload      # API
+mlflow ui                                  # seguimiento de experimentos
+docker compose up --build                  # API + MLflow
+```
+
+## Git
+
+- Rama principal: `main`, **protegida**: no se hace commit ni push directo. Todo cambio entra por una rama (`feat/...`, `fix/...`, `docs/...`) y un Pull Request.
+- Los hooks versionados viven en `.githooks/`; activarlos tras clonar con `git config core.hooksPath .githooks`.
+- Commits pequeños y descriptivos, en español.
+- No hacer commit ni push sin que el usuario lo pida.
