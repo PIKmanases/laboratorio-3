@@ -130,6 +130,44 @@ Orden: buscar cliente -> `extraer` -> fuera de alcance -> `resolver` -> `calcula
   `0.00015229` USD. Con MLflow apagado, 3 POST -> 200 y `/health` = `degradado`; al encenderlo, `/health` =
   `ok` y las trazas se reanudan (las 3 del apagón se perdieron, como se esperaba).
 
+## Casos de evaluación propios (`eval/casos_propios.jsonl`)
+
+- **Dos conjuntos separados**: dev (`D...`, para iterar el prompt) y propios (`E...`, solo para medir).
+  Cada vez que se ajusta algo mirando un conjunto, ese conjunto pierde valor como medida; por eso el
+  propio no se toca para ajustar y, si se hace, se escriben casos nuevos. Detalle en `eval/README.md`.
+- **Esperado sin trampa**: el script generador no importa `novapedidos`. Lo semántico lo decidí a mano
+  leyendo `politicas.md`; lo aritmético lo calcula con su propia implementación y **verifica** mis
+  declaraciones (crédito, sustituciones, agotados). Detectó un error mío: un caso declaraba un
+  pendiente por agotado sin haber pedido el producto, y el script lo detuvo.
+- **Clientes elegidos tras revisar los parquets**: poco margen de crédito (C025 300, C034 300, C020 400,
+  C006 400, C008 700), pedido más reciente cancelado (C024, C019), rutas de 1, 2 y 3 días (incluida solo
+  sábado). Los cinco clientes que el dev set no usaba (C004, C006, C008, C024, C025) están cubiertos.
+- **Casos que la política no define y que SÍ incluí** (tipo `interpretacion`):
+  - E014 — pedir a la vez el agotado y su sustituto ("2 de kola de 3 L y 3 de kola de litro y medio"): una
+    sola línea del sustituto con las cantidades sumadas (5), porque el esquema no admite skus repetidos; la
+    sustitución informa solo las 2 unidades que se sustituyeron.
+  - E059 — pedir algo y quitarlo todo: sin líneas y sin pendientes no hay qué entregar ni qué revisar, así
+    que `fuera_de_alcance` (§8 no define el caso; es la decisión ya tomada en el pipeline).
+- **Convenciones de campos que la política no fija** (el medidor solo compara motivo y opciones, no el
+  `texto`): `opciones` = todos los productos posibles ordenados por sku, **incluidos los agotados**
+  (ambiguo); `[sku]` (agotado sin sustituto y `cantidad_no_convertible`); `[]` (no existe). El `texto` es
+  el nombre del catálogo (agotado) o la mención del cliente (resto).
+- **Decisiones de lectura de la política**: saldo + total **igual** al límite NO excede (§6 dice
+  "supera"; E001); "coca" es Kola Norte (el ejemplo de §1 lo trata como ambiguo "sin presentación", así
+  que con presentación —"cocas de litro y medio"— se resuelve, E042); quitar un producto que no estaba
+  pedido no hace nada (E026, E036); la fecha usa "posterior" estricto: un pedido recibido en día de visita
+  sale en la visita siguiente (E062, E063).
+- **Casos que evité** porque la política no los define: "lo de siempre pero doble", "lo de siempre pero
+  3 de X" (¿reemplaza o suma?), "unas cuantas", "un par de", "una corrección de algo que no se había
+  pedido". Tampoco hay `sin_historial` (los 40 clientes tienen pedidos entregados) ni
+  `extraccion_fallida` (no depende del mensaje).
+- **Validación automática** (`tests/test_casos_eval.py`, sobre ambos conjuntos): formato; entrada válida
+  como `PedidoRequest`; esperado válido como `PedidoResponse` sin el mensaje; skus y clientes existen en
+  los parquets; total = suma de subtotales; estado coherente con motivos; y cruces entre implementaciones
+  independientes (precio, descuento, subtotal, fecha y crédito contra `reglas.py`), más separación de
+  conjuntos (sin ids ni mensajes repetidos, ni en los ejemplos del prompt) y reproducibilidad del
+  `.jsonl` desde el script. Se comprobó que las pruebas fallan al corromper un caso a propósito.
+
 ## Primera medición real (dev set, 84 casos)
 
 Pipeline completo con LLM real, modelo `inclusionai/ling-3.0-flash` (`LLM_MODEL_BASICO`), prompt `v1`,
@@ -154,3 +192,29 @@ porque ambos caminos van a revisión humana y la línea ambigua no suma. Es un f
 Cautelas: es una sola corrida con temperatura 0, sobre el mismo conjunto con el que se afinó el prompt
 (riesgo de sobreajuste); la latencia depende de OpenRouter y casi toda es la llamada al LLM; estos casos
 no se han registrado aún en MLflow.
+
+### Primera medición sobre los casos propios (una sola corrida, sin ajustar nada)
+
+Mismo pipeline, modelo (`inclusionai/ling-3.0-flash`) y prompt `v1` que el dev set. Detalle en
+`eval/pipeline_casos_propios_v1.json`.
+
+| Métrica | dev (84) | propios (68) |
+|---|---|---|
+| Estado correcto | 100.0 % | 97.1 % (66/68) |
+| Total correcto | 100.0 % | 95.6 % (65/68) |
+| Totalmente correctos | 98.8 % | **95.6 % (65/68)** |
+| Latencia promedio | 6.93 s | 5.52 s |
+
+Tres fallos, todos del lado del LLM/resolución y no de las reglas (las reglas de `reglas.py` coinciden con
+el esperado independiente en los 152 casos, ver `tests/test_casos_eval.py`):
+
+- **E019 y E020 ("un quintal de arroz la ceiba", "5 quintales de arroz la ceiba")**: el sistema los marca
+  `producto_ambiguo` (A01/A02). Un quintal solo puede ser `A02` (presentación de 100 lb, unidad de venta
+  "quintal"): el sistema no usa la unidad de venta para desambiguar. Falso positivo de ambigüedad (envía
+  a revisión humana un pedido claro), no un dato inventado. Pendiente para el prompt v2 o para el
+  resolutor; **no se ajustó nada en este PR**.
+- **E055 (audio, "una de manías")**: eligió `S04` (chicharritos) en vez de `S06` (maní La Finca). Error de
+  extracción del LLM.
+
+El dev set sobreestimaba (98.8 %): el conjunto propio, más duro y no usado para iterar, baja a 95.6 %.
+Con solo 68 casos y una corrida, la diferencia de ~3 puntos son 2-3 casos: es una señal, no una medida fina.

@@ -19,6 +19,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
+import mlflow  # noqa: E402
+
 from novapedidos.datos import cargar_datos  # noqa: E402
 from novapedidos.extractor import PROMPT_VERSION, Extractor  # noqa: E402
 from novapedidos.mensaje import Redactor  # noqa: E402
@@ -46,14 +48,20 @@ def main() -> int:
     ap.add_argument("--modelo", default=None, help="ID de OpenRouter (default: LLM_MODEL_BASICO)")
     ap.add_argument("--version", default=PROMPT_VERSION)
     ap.add_argument("--ids", nargs="*", default=None)
+    ap.add_argument(
+        "--casos",
+        default="ejemplos/mensajes_dev.jsonl",
+        help="conjunto a medir: ejemplos/mensajes_dev.jsonl (dev) o eval/casos_propios.jsonl",
+    )
     args = ap.parse_args()
+    mlflow.tracing.disable()  # sin esto cada `@mlflow.trace` crearía un mlflow.db/mlruns locales
 
     datos = cargar_datos()
     extractor = Extractor.crear(datos, modelo=args.modelo, version_prompt=args.version)
     deps = Dependencias(datos, extractor, Redactor(datos.productos))
     casos = [
         json.loads(x)
-        for x in (RAIZ / "ejemplos" / "mensajes_dev.jsonl").read_text(encoding="utf-8").splitlines()
+        for x in (RAIZ / args.casos).read_text(encoding="utf-8").splitlines()
         if x.strip()
     ]
     if args.ids:
@@ -97,6 +105,7 @@ def main() -> int:
     resumen = {
         "modelo": extractor.modelo,
         "version_prompt": args.version,
+        "conjunto": args.casos,
         "casos": n,
         "estado_correcto": pct("estado_ok"),
         "total_correcto": pct("total_ok"),
@@ -108,7 +117,8 @@ def main() -> int:
         "tokens_promedio": round(statistics.mean(f["tokens"] for f in filas)),
     }
     print("\n" + json.dumps(resumen, ensure_ascii=False, indent=2))
-    salida = RAIZ / "eval" / f"pipeline_dev_{args.version}.json"
+    conjunto = "dev" if "mensajes_dev" in args.casos else Path(args.casos).stem
+    salida = RAIZ / "eval" / f"pipeline_{conjunto}_{args.version}.json"
     salida.write_text(
         json.dumps({"resumen": resumen, "casos": filas}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
