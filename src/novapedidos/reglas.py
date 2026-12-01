@@ -101,7 +101,16 @@ def a_unidades_venta(unidades_sueltas: int, unidades_por_empaque: int) -> int | 
 def ultimo_pedido_entregado(
     cliente_id: str, historial: Iterable[LineaHistorial]
 ) -> dict[str, int] | None:
-    """Líneas del último pedido `entregado` del cliente (los cancelados no cuentan)."""
+    """ "Lo de siempre": líneas (sku -> cantidad) del último pedido `entregado` del cliente.
+
+    - "Último" se decide por `fecha_entrega` (el orden de `pedido_id` NO es cronológico);
+      si dos pedidos comparten fecha, gana el de mayor `pedido_id`.
+    - Los pedidos `cancelado` se ignoran por completo: si el pedido más reciente fue
+      cancelado, se usa el entregado anterior.
+    - Las cantidades son las del historial, tal cual. Un sku repetido dentro del pedido se suma.
+    - Devuelve `None` si el cliente no tiene ningún pedido entregado (o no existe).
+    - No consulta el catálogo: un sku descontinuado se devuelve igual (ver `separar_por_catalogo`).
+    """
     propios = [h for h in historial if h.cliente_id == cliente_id and h.estado == "entregado"]
     if not propios:
         return None
@@ -111,6 +120,19 @@ def ultimo_pedido_entregado(
         if h.pedido_id == ultimo.pedido_id:
             lineas[h.sku] = lineas.get(h.sku, 0) + h.cantidad
     return lineas
+
+
+def separar_por_catalogo(
+    lineas: Mapping[str, int], productos: Mapping[str, Producto]
+) -> tuple[dict[str, int], list[str]]:
+    """Separa las líneas cuyo sku sigue en el catálogo de las que ya no existen.
+
+    Devuelve `(vigentes, descontinuados)`. Nunca se inventa un reemplazo para un sku que
+    ya no existe: el llamador decide qué hacer (en `pedido.py`, pasa a pendientes).
+    """
+    vigentes = {sku: c for sku, c in lineas.items() if sku in productos}
+    descontinuados = [sku for sku in lineas if sku not in productos]
+    return vigentes, descontinuados
 
 
 # --------------------------------------------------------------------------- §4 agotados

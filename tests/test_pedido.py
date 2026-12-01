@@ -1,12 +1,13 @@
 import json
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
 
 from novapedidos.pedido import ClienteDesconocido, construir_pedido
 from novapedidos.reglas import (
+    LineaHistorial,
     ultimo_pedido_entregado,
 )
 from novapedidos.schemas import (
@@ -176,6 +177,92 @@ def test_habitual_sin_historial_pide_revision(datos):
     p = pedido([], datos=sin_historial, usa_habitual=True)
     assert p.estado is Estado.REQUIERE_REVISION
     assert p.pendientes[0].motivo is MotivoPendiente.SIN_HISTORIAL
+
+
+def test_habitual_cada_cliente_recibe_su_ultimo_entregado(datos):
+    """Con los datos reales: coincide con el pedido entregado más reciente de cada cliente."""
+    hist = datos.historial
+    cancelados_al_final = 0
+    for cid in datos.clientes:
+        propias = [h for h in hist if h.cliente_id == cid]
+        entregadas = [h for h in propias if h.estado == "entregado"]
+        fecha = max(h.fecha_entrega for h in entregadas)
+        esperado = {h.sku: h.cantidad for h in entregadas if h.fecha_entrega == fecha}
+        assert ultimo_pedido_entregado(cid, hist) == esperado
+        if max(h.fecha_entrega for h in propias) > fecha:
+            cancelados_al_final += 1
+    assert cancelados_al_final > 0  # el conjunto sí ejercita "el cancelado más reciente no cuenta"
+
+
+def test_habitual_con_sku_descontinuado_va_a_pendientes(datos):
+    hist = (
+        LineaHistorial("PX", "C002", date(2026, 11, 20), "B01", 2, "entregado"),
+        LineaHistorial("PX", "C002", date(2026, 11, 20), "ZZ99", 1, "entregado"),
+    )
+    p = pedido([], datos=replace(datos, historial=hist), usa_habitual=True)
+    assert [(ln.sku, ln.cantidad) for ln in p.lineas] == [("B01", 2)]  # lo vigente sí se pide
+    assert p.estado is Estado.REQUIERE_REVISION
+    assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_NO_EXISTE
+    assert "ZZ99" in p.pendientes[0].texto
+    assert p.motivos_revision == [MotivoRevision.PRODUCTO_NO_EXISTE]
+
+
+def test_habitual_solo_con_descontinuados_no_rompe(datos):
+    hist = (LineaHistorial("PX", "C002", date(2026, 11, 20), "ZZ99", 1, "entregado"),)
+    p = pedido([], datos=replace(datos, historial=hist), usa_habitual=True)
+    assert p.lineas == [] and p.estado is Estado.REQUIERE_REVISION
+    assert p.total == 0 and p.fecha_entrega is not None
+
+
+def test_quitar_producto_que_no_estaba_en_el_historial_no_hace_nada(datos):
+    base = ultimo_pedido_entregado("C023", datos.historial)
+    ajeno = next(s for s in datos.productos if s not in base and datos.productos[s].disponible)
+    sin_quitar = pedido([], cliente="C023", datos=datos, usa_habitual=True)
+    con_quitar = pedido(
+        [item("sin eso", ajeno, accion=Accion.QUITAR)],
+        cliente="C023",
+        datos=datos,
+        usa_habitual=True,
+    )
+    assert con_quitar == sin_quitar
+    assert con_quitar.pendientes == [] and con_quitar.estado is Estado.CONFIRMADO
+
+
+def test_quitar_producto_inexistente_o_sin_historial_no_rompe(datos):
+    p = pedido([item("kola", "B01", 1), item("sin cerveza", accion=Accion.QUITAR)], datos=datos)
+    assert [ln.sku for ln in p.lineas] == ["B01"] and p.pendientes == []
+    p = pedido([item("sin ZZ", "ZZ99", accion=Accion.QUITAR)], datos=datos, usa_habitual=True)
+    assert p.pendientes == []  # nada que quitar de un sku que no existe
+
+
+def test_quitar_ambiguo_con_un_solo_presente_quita_ese(datos):
+    p = pedido(
+        [
+            item("aceite", "A06", 2),
+            item("sin aceite", candidatos=["A06", "A07"], accion=Accion.QUITAR),
+            item("kola", "B01", 1),
+        ],
+        datos=datos,
+    )
+    assert [ln.sku for ln in p.lineas] == ["B01"]
+
+
+def test_quitar_ambiguo_con_varios_presentes_pide_revision(datos):
+    p = pedido(
+        [
+            item("a", "A06", 2),
+            item("b", "A07", 1),
+            item("sin aceite", candidatos=["A06", "A07"], accion=Accion.QUITAR),
+        ],
+        datos=datos,
+    )
+    assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_AMBIGUO
+    assert p.pendientes[0].opciones == ["A06", "A07"]
+
+
+def test_quitar_sin_nada_pedido_es_fuera_de_alcance_y_no_rompe(datos):
+    p = pedido([item("sin kola", "B01", accion=Accion.QUITAR)], datos=datos)
+    assert p.estado is Estado.FUERA_DE_ALCANCE
 
 
 # --------------------------------------------------------------------------- estado §8

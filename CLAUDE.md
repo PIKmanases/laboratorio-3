@@ -19,6 +19,7 @@ LangChain (orquestación), MLflow (experimentos/evaluación), FastAPI (API), Doc
 - Las **políticas de la empresa** (crédito disponible, unidades de venta como fardo/caja/unidad, disponibilidad) se aplican en código determinista, no se delegan al LLM.
 - Los casos con ambigüedad ("lo de siempre" sin historial, producto que coincide con varios, cantidad poco clara) van a **revisión humana**.
 - Entender el español informal de Guatemala: abreviaturas, faltas de ortografía, correcciones a mitad del mensaje ("mejor 3, no 2"), pedidos en varios mensajes, audios transcritos.
+- **"Lo de siempre"** (`reglas.ultimo_pedido_entregado`, sin LLM): último pedido `entregado` por `fecha_entrega` (no por `pedido_id`); los cancelados no cuentan. Un sku del historial que ya no está en el catálogo va a pendientes (`producto_no_existe`), nunca se ignora en silencio. Quitar un producto que no estaba pedido no hace nada.
 - Todo pedido debe ser **verificable**: cada línea conserva la referencia al fragmento del mensaje que la originó.
 
 ## Arquitectura

@@ -15,6 +15,7 @@ from novapedidos.reglas import (
     descuento_pct,
     excede_credito,
     fecha_entrega,
+    separar_por_catalogo,
     subtotal,
     sustituto_disponible,
     ultimo_pedido_entregado,
@@ -74,6 +75,10 @@ def test_a_unidades_venta_no_exacto_no_se_redondea(sueltas, empaque):
 # --------------------------------------------------------------------------- §3 habitual
 
 
+def _p(sku, disponible=True, sustituto=None):
+    return Producto(sku, sku, "bebidas", 12, Decimal("10"), disponible, sustituto)
+
+
 def _h(pid, fecha, sku, cant, estado="entregado", cliente="C001"):
     return LineaHistorial(pid, cliente, fecha, sku, cant, estado)
 
@@ -97,11 +102,44 @@ def test_habitual_solo_cancelados_es_sin_historial():
     )
 
 
+def test_habitual_el_ultimo_se_decide_por_fecha_no_por_pedido_id():
+    hist = [
+        _h("P9", date(2026, 11, 1), "A01", 1),  # id mayor pero fecha anterior
+        _h("P1", date(2026, 11, 20), "A02", 2),
+    ]
+    assert ultimo_pedido_entregado("C001", hist) == {"A02": 2}
+
+
+def test_habitual_cancelado_mas_reciente_usa_el_entregado_anterior():
+    hist = [
+        _h("P1", date(2026, 11, 1), "A01", 4),
+        _h("P2", date(2026, 11, 10), "A02", 9, estado="cancelado"),
+    ]
+    assert ultimo_pedido_entregado("C001", hist) == {"A01": 4}
+
+
+def test_habitual_empate_de_fecha_gana_mayor_pedido_id():
+    hist = [_h("P1", date(2026, 11, 1), "A01", 1), _h("P2", date(2026, 11, 1), "A02", 2)]
+    assert ultimo_pedido_entregado("C001", hist) == {"A02": 2}
+
+
+def test_habitual_suma_sku_repetido_y_conserva_cantidades():
+    hist = [_h("P1", date(2026, 11, 1), "A01", 2), _h("P1", date(2026, 11, 1), "A01", 3)]
+    assert ultimo_pedido_entregado("C001", hist) == {"A01": 5}
+
+
+def test_habitual_historial_vacio():
+    assert ultimo_pedido_entregado("C001", []) is None
+
+
+def test_separar_por_catalogo():
+    catalogo = {"A01": _p("A01"), "A02": _p("A02")}
+    vigentes, fuera = separar_por_catalogo({"A01": 2, "Z99": 1, "A02": 3}, catalogo)
+    assert vigentes == {"A01": 2, "A02": 3}
+    assert fuera == ["Z99"]
+
+
 # --------------------------------------------------------------------------- §4 agotados
-
-
-def _p(sku, disponible=True, sustituto=None):
-    return Producto(sku, sku, "bebidas", 12, Decimal("10"), disponible, sustituto)
 
 
 def test_sustituto_disponible():
