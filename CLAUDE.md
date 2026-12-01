@@ -10,7 +10,7 @@ Estado: fase de definición. No hay código de aplicación aún; no construyas n
 
 ## Stack
 
-LangChain (orquestación), MLflow (experimentos/evaluación), FastAPI (API), Docker (despliegue). Python 3.10+.
+LangChain (orquestación; modelos vía OpenRouter con `langchain-openai`, claves en `.env`), MLflow (experimentos/evaluación), FastAPI (API), Docker (despliegue). Python 3.10+.
 
 ## Reglas de dominio (no negociables)
 

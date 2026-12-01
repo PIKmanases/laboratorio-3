@@ -1,7 +1,7 @@
 # LLM / orquestación
 langchain>=0.3
 langchain-core>=0.3
-langchain-anthropic>=0.3
+langchain-openai>=0.3  # cliente compatible con OpenRouter
 pydantic>=2.7
 pyarrow>=15
 

@@ -29,6 +29,7 @@ Un asistente que:
 
 | Pieza | Rol |
 |---|---|
+| **OpenRouter** | Un solo API key para los modelos a comparar (básico: Ling 3.0 Flash; mayor: DeepSeek V4.1 Flash), vía `langchain-openai` |
 | **LangChain** | Orquestación del LLM: extracción estructurada, herramientas de consulta (catálogo, cliente, crédito), cadenas de validación |
 | **MLflow** | Registro de experimentos, prompts, versiones, métricas y trazas de evaluación |
 | **FastAPI** | API que recibe mensajes y devuelve el pedido estructurado, la confirmación o el envío a revisión |
@@ -54,7 +55,7 @@ Un asistente que:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # completar la clave del proveedor de LLM
+cp .env.example .env        # completar OPENROUTER_API_KEY y los IDs de modelo
 ```
 
 ## Hoja de ruta
