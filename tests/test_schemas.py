@@ -4,9 +4,9 @@ from pydantic import ValidationError
 from novapedidos.schemas import (
     Estado,
     Extraccion,
-    ItemExtraido,
     Linea,
     MotivoRevision,
+    Operacion,
     Pedido,
 )
 
@@ -28,12 +28,12 @@ def test_linea_cantidad_debe_ser_positiva():
 
 def test_campos_desconocidos_se_rechazan():
     with pytest.raises(ValidationError):
-        ItemExtraido(texto="kola", precio=1)
+        Operacion(texto="kola", producto="kola", precio=1)
 
 
 def test_extraccion_fuera_de_alcance_no_trae_items():
     with pytest.raises(ValidationError):
-        Extraccion(es_pedido=False, items=[ItemExtraido(texto="kola", sku="B01")])
+        Extraccion(es_pedido=False, operaciones=[Operacion(texto="kola", producto="kola")])
 
 
 def test_pedido_total_debe_sumar_subtotales():

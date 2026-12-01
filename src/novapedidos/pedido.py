@@ -14,10 +14,10 @@ from .schemas import (
     Accion,
     Estado,
     Extraccion,
-    ItemExtraido,
     Linea,
     MotivoPendiente,
     MotivoRevision,
+    Operacion,
     Pedido,
     Pendiente,
     Sustitucion,
@@ -29,39 +29,35 @@ class ClienteDesconocido(KeyError):
     """El `cliente_id` no existe en `clientes.parquet`."""
 
 
-def _candidatos(item: ItemExtraido, productos: dict[str, Producto]) -> list[str]:
-    """Skus del catálogo a los que podría referirse el item (sin repetir)."""
-    posibles = [item.sku] if item.sku is not None else item.candidatos
-    return [c for c in dict.fromkeys(posibles) if c in productos]
+def _candidatos(op: Operacion, productos: dict[str, Producto]) -> list[str]:
+    """SKUs que propuso el LLM y que SÍ existen en el catálogo (sin repetir).
+
+    Lo que el modelo diga nunca se acepta sin verificar: un sku inventado se descarta.
+    """
+    return [c for c in dict.fromkeys(op.candidatos) if c in productos]
 
 
 def _resolver_sku(
-    item: ItemExtraido, productos: dict[str, Producto]
+    op: Operacion, productos: dict[str, Producto]
 ) -> tuple[str | None, Pendiente | None]:
     """Devuelve el sku único o un pendiente. Nunca inventa un sku."""
-    if item.sku is not None:
-        if item.sku in productos:
-            return item.sku, None
-        return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=item.texto)
-    validos = [c for c in dict.fromkeys(item.candidatos) if c in productos]
+    validos = _candidatos(op, productos)
     if len(validos) == 1:
         return validos[0], None
     if len(validos) > 1:
         return None, Pendiente(
-            motivo=MotivoPendiente.PRODUCTO_AMBIGUO, texto=item.texto, opciones=validos
+            motivo=MotivoPendiente.PRODUCTO_AMBIGUO, texto=op.producto, opciones=validos
         )
-    return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=item.texto)
+    return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=op.producto)
 
 
-def _unidades_de_venta(producto: Producto, item: ItemExtraido) -> int | None:
+def _unidades_de_venta(producto: Producto, op: Operacion) -> int | None:
     """Cantidad del item en unidades de venta (§2). Sin cantidad = 1; `None` si no es exacta."""
-    if item.cantidad is None:
+    if op.cantidad is None:
         return 1
-    if item.unidad is UnidadPedida.VENTA:
-        return item.cantidad
-    sueltas = item.cantidad * (
-        reglas.UNIDADES_POR_DOCENA if item.unidad is UnidadPedida.DOCENAS else 1
-    )
+    if op.unidad is UnidadPedida.VENTA:
+        return op.cantidad
+    sueltas = op.cantidad * (reglas.UNIDADES_POR_DOCENA if op.unidad is UnidadPedida.DOCENAS else 1)
     return reglas.a_unidades_venta(sueltas, producto.unidades_por_empaque)
 
 
@@ -84,7 +80,7 @@ def construir_pedido(
     # - Un sku del historial que ya no está en el catálogo NO se ignora en silencio ni se
     #   reemplaza: va a pendientes (`producto_no_existe`) para que una persona lo vea, porque
     #   entregar "lo de siempre" incompleto sin avisar sería un error silencioso.
-    if extraccion.usa_habitual:
+    if extraccion.usa_historial:
         habitual = reglas.ultimo_pedido_entregado(cliente_id, datos.historial)
         if habitual is None:
             pendientes.append(
@@ -102,36 +98,36 @@ def construir_pedido(
                 )
 
     # §1-2 items del mensaje, en orden (las correcciones dependen del orden).
-    for item in extraccion.items:
-        if item.accion is Accion.QUITAR:
+    for op in extraccion.operaciones:
+        if op.accion is Accion.QUITAR:
             # Quitar solo actúa sobre lo que ya está pedido: si el producto no estaba
             # (ni en lo habitual ni en el mensaje), no hace nada y no genera pendientes.
-            presentes = [c for c in _candidatos(item, productos) if c in pedidas]
+            presentes = [c for c in _candidatos(op, productos) if c in pedidas]
             if len(presentes) == 1:
                 del pedidas[presentes[0]]
             elif len(presentes) > 1:  # ambiguo y varios presentes: no se adivina cuál quitar
                 pendientes.append(
                     Pendiente(
                         motivo=MotivoPendiente.PRODUCTO_AMBIGUO,
-                        texto=item.texto,
+                        texto=op.producto,
                         opciones=presentes,
                     )
                 )
             continue
-        sku, pendiente = _resolver_sku(item, productos)
+        sku, pendiente = _resolver_sku(op, productos)
         if pendiente is not None:
             pendientes.append(pendiente)
             continue
-        cantidad = _unidades_de_venta(productos[sku], item)
+        cantidad = _unidades_de_venta(productos[sku], op)
         if cantidad is None:
             pendientes.append(
                 Pendiente(
                     motivo=MotivoPendiente.CANTIDAD_NO_CONVERTIBLE,
-                    texto=item.texto,
+                    texto=op.producto,
                     opciones=[sku],
                 )
             )
-        elif item.accion is Accion.CORREGIR:
+        elif op.accion is Accion.CORREGIR:
             pedidas[sku] = cantidad
         else:
             pedidas[sku] = pedidas.get(sku, 0) + cantidad
@@ -201,4 +197,24 @@ def construir_pedido(
         sustituciones=sustituciones,
         pendientes=pendientes,
         motivos_revision=motivos,
+    )
+
+
+def pedido_por_falla_de_extraccion(
+    cliente_id: str, fecha_hora: datetime, mensajes: list[str], datos: Datos
+) -> Pedido:
+    """Pedido de respaldo cuando el LLM no produjo una extracción válida.
+
+    Nunca se descarta en silencio un mensaje que quizá era un pedido: queda en revisión
+    humana con el texto original, sin líneas ni total.
+    """
+    cliente = datos.clientes.get(cliente_id)
+    if cliente is None:
+        raise ClienteDesconocido(cliente_id)
+    texto = " | ".join(mensajes)[:200]
+    return Pedido(
+        estado=Estado.REQUIERE_REVISION,
+        fecha_entrega=reglas.fecha_entrega(cliente.dias_visita, fecha_hora),
+        pendientes=[Pendiente(motivo=MotivoPendiente.EXTRACCION_FALLIDA, texto=texto)],
+        motivos_revision=[MotivoRevision.EXTRACCION_FALLIDA],
     )

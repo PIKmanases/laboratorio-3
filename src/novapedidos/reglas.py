@@ -10,7 +10,7 @@ El ensamblado del `Pedido` completo vive en `pedido.py`; la carga de datos, en `
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -67,6 +67,7 @@ class Datos:
     clientes: Mapping[str, Cliente]
     escala: tuple[Escala, ...]
     historial: tuple[LineaHistorial, ...]
+    sinonimos: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # sku -> alias
 
 
 # --------------------------------------------------------------------------- §7 fecha

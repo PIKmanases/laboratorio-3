@@ -14,9 +14,9 @@ from novapedidos.schemas import (
     Accion,
     Estado,
     Extraccion,
-    ItemExtraido,
     MotivoPendiente,
     MotivoRevision,
+    Operacion,
     UnidadPedida,
 )
 
@@ -26,11 +26,14 @@ C_MARTES_VIERNES = "C002"  # martes,viernes; límite 12000, saldo 2500
 
 
 def item(texto, sku=None, cantidad=None, **kw):
-    return ItemExtraido(texto=texto, sku=sku, cantidad=cantidad, **kw)
+    candidatos = kw.pop("candidatos", [sku] if sku else [])
+    return Operacion(texto=texto, producto=texto, candidatos=candidatos, cantidad=cantidad, **kw)
 
 
 def pedido(items, cliente=C_MARTES_VIERNES, cuando=AHORA, datos=None, **kw):
-    return construir_pedido(cliente, cuando, Extraccion(es_pedido=True, items=items, **kw), datos)
+    return construir_pedido(
+        cliente, cuando, Extraccion(es_pedido=True, operaciones=items, **kw), datos
+    )
 
 
 # --------------------------------------------------------------------------- cantidades §2
@@ -165,7 +168,7 @@ def test_habitual_con_agregado_y_exclusion(datos):
         [item("más", "B11", 1), item("sin eso", sku_quitar, accion=Accion.QUITAR)],
         cliente="C023",
         datos=datos,
-        usa_habitual=True,
+        usa_historial=True,
     )
     skus = {ln.sku for ln in p.lineas}
     assert "B11" in skus and sku_quitar not in skus
@@ -174,7 +177,7 @@ def test_habitual_con_agregado_y_exclusion(datos):
 
 def test_habitual_sin_historial_pide_revision(datos):
     sin_historial = replace(datos, historial=[])
-    p = pedido([], datos=sin_historial, usa_habitual=True)
+    p = pedido([], datos=sin_historial, usa_historial=True)
     assert p.estado is Estado.REQUIERE_REVISION
     assert p.pendientes[0].motivo is MotivoPendiente.SIN_HISTORIAL
 
@@ -199,7 +202,7 @@ def test_habitual_con_sku_descontinuado_va_a_pendientes(datos):
         LineaHistorial("PX", "C002", date(2026, 11, 20), "B01", 2, "entregado"),
         LineaHistorial("PX", "C002", date(2026, 11, 20), "ZZ99", 1, "entregado"),
     )
-    p = pedido([], datos=replace(datos, historial=hist), usa_habitual=True)
+    p = pedido([], datos=replace(datos, historial=hist), usa_historial=True)
     assert [(ln.sku, ln.cantidad) for ln in p.lineas] == [("B01", 2)]  # lo vigente sí se pide
     assert p.estado is Estado.REQUIERE_REVISION
     assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_NO_EXISTE
@@ -209,7 +212,7 @@ def test_habitual_con_sku_descontinuado_va_a_pendientes(datos):
 
 def test_habitual_solo_con_descontinuados_no_rompe(datos):
     hist = (LineaHistorial("PX", "C002", date(2026, 11, 20), "ZZ99", 1, "entregado"),)
-    p = pedido([], datos=replace(datos, historial=hist), usa_habitual=True)
+    p = pedido([], datos=replace(datos, historial=hist), usa_historial=True)
     assert p.lineas == [] and p.estado is Estado.REQUIERE_REVISION
     assert p.total == 0 and p.fecha_entrega is not None
 
@@ -217,12 +220,12 @@ def test_habitual_solo_con_descontinuados_no_rompe(datos):
 def test_quitar_producto_que_no_estaba_en_el_historial_no_hace_nada(datos):
     base = ultimo_pedido_entregado("C023", datos.historial)
     ajeno = next(s for s in datos.productos if s not in base and datos.productos[s].disponible)
-    sin_quitar = pedido([], cliente="C023", datos=datos, usa_habitual=True)
+    sin_quitar = pedido([], cliente="C023", datos=datos, usa_historial=True)
     con_quitar = pedido(
         [item("sin eso", ajeno, accion=Accion.QUITAR)],
         cliente="C023",
         datos=datos,
-        usa_habitual=True,
+        usa_historial=True,
     )
     assert con_quitar == sin_quitar
     assert con_quitar.pendientes == [] and con_quitar.estado is Estado.CONFIRMADO
@@ -231,7 +234,7 @@ def test_quitar_producto_que_no_estaba_en_el_historial_no_hace_nada(datos):
 def test_quitar_producto_inexistente_o_sin_historial_no_rompe(datos):
     p = pedido([item("kola", "B01", 1), item("sin cerveza", accion=Accion.QUITAR)], datos=datos)
     assert [ln.sku for ln in p.lineas] == ["B01"] and p.pendientes == []
-    p = pedido([item("sin ZZ", "ZZ99", accion=Accion.QUITAR)], datos=datos, usa_habitual=True)
+    p = pedido([item("sin ZZ", "ZZ99", accion=Accion.QUITAR)], datos=datos, usa_historial=True)
     assert p.pendientes == []  # nada que quitar de un sku que no existe
 
 
@@ -324,7 +327,7 @@ def _extraccion_desde_esperado(esperado: dict) -> Extraccion:
             items.append(item(p["texto"], p["opciones"][0], 1))
         else:  # pragma: no cover - no aparece en el conjunto de dev
             raise AssertionError(p["motivo"])
-    return Extraccion(es_pedido=True, items=items)
+    return Extraccion(es_pedido=True, operaciones=items)
 
 
 @pytest.mark.parametrize("caso", _cargar_ejemplos(), ids=lambda c: c["id"])
@@ -356,7 +359,7 @@ def test_habitual_de_d043_reproduce_el_ejemplo(datos):
     p = construir_pedido(
         "C023",
         datetime.fromisoformat(caso["entrada"]["fecha_hora"]),
-        Extraccion(es_pedido=True, usa_habitual=True, items=[item("energía max", "B11", 1)]),
+        Extraccion(es_pedido=True, usa_historial=True, operaciones=[item("energía max", "B11", 1)]),
         datos,
     )
     assert sorted((ln.sku, ln.cantidad) for ln in p.lineas) == sorted(
