@@ -30,8 +30,10 @@ import json
 import logging
 import os
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import SystemMessage
@@ -55,13 +57,23 @@ HUMANO = """\
 {correccion}"""
 
 
+@dataclass(frozen=True)
+class UsoLLM:
+    """Consumo de una extracción (suma de todos los intentos). Es metadato interno."""
+
+    tokens_entrada: int = 0
+    tokens_salida: int = 0
+    intentos: int = 0
+
+
 class ErrorExtraccion(Exception):
     """El LLM no produjo una extracción válida (o no se pudo llamar)."""
 
-    def __init__(self, causa: str, intentos: int):
+    def __init__(self, causa: str, intentos: int, uso: UsoLLM | None = None):
         super().__init__(f"extracción fallida tras {intentos} intento(s): {causa}")
         self.causa = causa
         self.intentos = intentos
+        self.uso = uso or UsoLLM(intentos=intentos)  # los tokens gastados no se pierden
 
 
 class ErrorConfiguracion(RuntimeError):
@@ -213,11 +225,17 @@ class Extractor:
     """Mensajes del cliente -> `Extraccion`. Créalo una vez al arrancar la app."""
 
     def __init__(
-        self, cadena: Runnable, *, max_intentos: int = 3, version_prompt: str = PROMPT_VERSION
+        self,
+        cadena: Runnable,
+        *,
+        max_intentos: int = 3,
+        version_prompt: str = PROMPT_VERSION,
+        modelo: str | None = None,
     ):
         self.cadena = cadena
         self.max_intentos = max_intentos
         self.version_prompt = version_prompt
+        self.modelo = modelo  # solo informativo (metadatos)
 
     @classmethod
     def crear(
@@ -237,27 +255,43 @@ class Extractor:
             construir_cadena(llm, prompt, metodo),
             max_intentos=max_intentos,
             version_prompt=version_prompt,
+            modelo=getattr(llm, "model_name", None) or modelo,
         )
 
     def extraer(self, mensajes: list[str]) -> Extraccion:
+        """Como `extraer_con_uso`, sin el consumo de tokens."""
+        return self.extraer_con_uso(mensajes)[0]
+
+    def extraer_con_uso(self, mensajes: list[str]) -> tuple[Extraccion, UsoLLM]:
         """Llama al modelo y valida; reintenta con retroalimentación si la respuesta es inválida.
 
-        Lanza `ErrorExtraccion` si no logra una extracción válida.
+        Devuelve la extracción y los tokens gastados (todos los intentos). Lanza
+        `ErrorExtraccion` (con `.uso`) si no logra una extracción válida.
         """
         if not mensajes or not any(m.strip() for m in mensajes):
             raise ValueError("no hay mensajes que interpretar")
+        contador = UsageMetadataCallbackHandler()
         correccion = ""
         ultimo_error = ""
+
+        def uso(intentos: int) -> UsoLLM:
+            totales = list(contador.usage_metadata.values())
+            return UsoLLM(
+                tokens_entrada=sum(u.get("input_tokens", 0) for u in totales),
+                tokens_salida=sum(u.get("output_tokens", 0) for u in totales),
+                intentos=intentos,
+            )
+
         for intento in range(1, self.max_intentos + 1):
             entrada = {"mensajes": formatear_mensajes(mensajes), "correccion": correccion}
             try:
-                extraccion = self.cadena.invoke(entrada)
+                extraccion = self.cadena.invoke(entrada, config={"callbacks": [contador]})
                 if not isinstance(extraccion, Extraccion):
                     raise OutputParserException(
                         f"respuesta de tipo inesperado: {type(extraccion).__name__}"
                     )
                 validar_trazabilidad(extraccion, mensajes)
-                return extraccion
+                return extraccion, uso(intento)
             except _REINTENTABLES as e:
                 ultimo_error = str(e)[:500]
                 log.warning(
@@ -270,5 +304,5 @@ class Extractor:
                 )
             except Exception as e:  # transporte ya reintentado por el cliente; no insistir
                 log.error("fallo al llamar al modelo: %s", e)
-                raise ErrorExtraccion(f"{type(e).__name__}: {e}", intento) from e
-        raise ErrorExtraccion(ultimo_error, self.max_intentos)
+                raise ErrorExtraccion(f"{type(e).__name__}: {e}", intento, uso(intento)) from e
+        raise ErrorExtraccion(ultimo_error, self.max_intentos, uso(self.max_intentos))

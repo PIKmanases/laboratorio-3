@@ -199,11 +199,16 @@ class Extraccion(_Modelo):
 
     @model_validator(mode="after")
     def _coherente(self) -> Extraccion:
-        if not self.es_pedido and (self.operaciones or self.usa_historial):
-            raise ValueError("es_pedido=false no puede traer operaciones ni usa_historial=true")
         if self.es_pedido and not (self.operaciones or self.usa_historial):
             raise ValueError("es_pedido=true requiere operaciones o usa_historial=true")
         return self
+
+    @property
+    def es_pedido_efectivo(self) -> bool:
+        """Si el LLM se contradice (`es_pedido=false` pero trae operaciones o `usa_historial`),
+        gana lo concreto: se trata como pedido para no perder un pedido real. La contradicción no
+        se rechaza en el esquema (un reintento no es garantía y costaría tokens)."""
+        return self.es_pedido or bool(self.operaciones) or self.usa_historial
 
 
 # --------------------------------------------------------------------------- pedido
@@ -289,3 +294,7 @@ class Pedido(_Modelo):
             if self.estado is Estado.REQUIERE_REVISION and not motivos:
                 raise ValueError("requiere_revision: debe indicar al menos un motivo")
         return self
+
+
+# La respuesta de la API es el propio `Pedido`: Pydantic valida sus invariantes al construirlo.
+PedidoResponse = Pedido
