@@ -34,36 +34,27 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Annotated
 
-import httpx
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from . import trazas
 from .datos import cargar_datos
 from .extractor import ErrorConfiguracion, Extractor
 from .mensaje import Redactor
 from .pipeline import ClienteNoEncontrado, Dependencias, interpretar_con_metadatos
+from .precios import PrecioModelo, consultar_precio
 from .reglas import Datos
 from .schemas import PedidoRequest, PedidoResponse
+from .trazas import Trazado, mlflow_disponible
 
 log = logging.getLogger("novapedidos.api")
 
-TIMEOUT_MLFLOW_S = 1.5
 _ID_VALIDO = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MOTIVO_MLFLOW = "MLflow no disponible"
 
 
 # --------------------------------------------------------------------------- arranque
-
-
-def mlflow_disponible(uri: str | None, timeout: float = TIMEOUT_MLFLOW_S) -> bool:
-    """GET {uri}/health con timeout corto. Cualquier error o status != 200 cuenta como caído."""
-    if not uri:
-        return False
-    try:
-        return httpx.get(f"{uri.rstrip('/')}/health", timeout=timeout).status_code == 200
-    except httpx.HTTPError:
-        return False
 
 
 @dataclass
@@ -78,6 +69,7 @@ class Estado:
     datos: Datos | None = None
     mlflow_uri: str | None = None
     problemas: list[str] = field(default_factory=list)  # fallos de arranque (texto fijo)
+    trazado: Trazado | None = None  # trazas de MLflow (activas o reintentando en segundo plano)
     # Se resuelve al llamar (no al definir la clase), para poder sustituir `mlflow_disponible`.
     verificar_mlflow: Callable[[str | None], bool] = lambda uri: mlflow_disponible(uri)  # noqa: E731
 
@@ -87,14 +79,15 @@ def crear_extractor(datos: Datos) -> Extractor:
     return Extractor.crear(datos)
 
 
-def configurar_mlflow(uri: str | None) -> None:
-    """Apunta MLflow al servidor. `set_tracking_uri` no abre conexión: no puede bloquear el
-    arranque. El experimento se creará al registrar la primera corrida (etapa posterior)."""
-    if not uri:
-        return
-    import mlflow
+def configurar_mlflow(uri: str | None) -> Trazado:
+    """Trazas de MLflow (autolog de LangChain + experimento `MLFLOW_EXPERIMENT_NAME`). No bloquea
+    ni lanza si MLflow está caído: reintenta en segundo plano (ver `trazas.py`)."""
+    return trazas.configurar(uri)
 
-    mlflow.set_tracking_uri(uri)
+
+def _precio_del_modelo(extractor: Extractor) -> PrecioModelo | None:
+    base = os.environ.get("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1"
+    return consultar_precio(extractor.modelo, base)
 
 
 def inicializar() -> Estado:
@@ -112,7 +105,9 @@ def inicializar() -> Estado:
         try:
             extractor = crear_extractor(estado.datos)
             redactor = Redactor.desde_entorno(estado.datos.productos)
-            estado.deps = Dependencias(estado.datos, extractor, redactor)
+            estado.deps = Dependencias(
+                estado.datos, extractor, redactor, _precio_del_modelo(extractor)
+            )
         except ErrorConfiguracion as e:
             log.error("configuración del LLM incompleta: %s", e)
             estado.problemas.append("LLM sin configurar (falta la clave o el modelo)")
@@ -121,7 +116,7 @@ def inicializar() -> Estado:
             estado.problemas.append("No se pudo crear el cliente del LLM")
 
     try:
-        configurar_mlflow(estado.mlflow_uri)
+        estado.trazado = configurar_mlflow(estado.mlflow_uri)
     except Exception:
         log.exception("no se pudo configurar MLflow")
     return estado
@@ -208,7 +203,9 @@ def interpretar_pedido(
     solicitud: PedidoRequest, request: Request, deps: Annotated[Dependencias, Depends(obtener_deps)]
 ) -> PedidoResponse:
     request.state.cliente_id = solicitud.cliente_id
-    resultado = interpretar_con_metadatos(solicitud, deps)  # ClienteNoEncontrado -> 404
+    resultado = interpretar_con_metadatos(
+        solicitud, deps, request.state.request_id
+    )  # 404 si no existe
     request.state.estado_pedido = resultado.respuesta.estado.value
     request.state.tokens = resultado.metadatos.tokens_total
     return resultado.respuesta
@@ -250,7 +247,12 @@ def crear_app(estado: Estado | None = None) -> FastAPI:
                 format="%(asctime)s %(levelname)s %(name)s %(message)s",
             )
             app.state.estado = inicializar()
-        yield
+        try:
+            yield
+        finally:
+            trazado = getattr(app.state.estado, "trazado", None)
+            if trazado is not None:
+                trazado.detener()
 
     app = FastAPI(title="NovaPedidos", version="0.1.0", lifespan=lifespan)
     if estado is not None:

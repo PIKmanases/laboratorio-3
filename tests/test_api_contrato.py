@@ -1,13 +1,13 @@
 """Contrato HTTP de `POST /v1/pedidos/interpretar`: validación, 404, forma de la respuesta,
 comportamiento y fallos. Sin LLM real, sin MLflow y sin leer los parquets (ver `conftest.py`)."""
 
-import dataclasses
 import json
 
 import pytest
 from langchain_core.exceptions import OutputParserException
 
 from conftest import CUERPO, KOLA600, extraccion, pide
+from novapedidos.pipeline import Dependencias
 from novapedidos.schemas import Accion, Extraccion
 
 URL = "/v1/pedidos/interpretar"
@@ -320,7 +320,7 @@ def test_error_inesperado_es_500_sin_detalles_internos(api, estado):
         def redactar(self, pedido, fecha_hora):
             raise RuntimeError("secreto-interno /ruta/privada sk-or-123")
 
-    estado.deps = dataclasses.replace(estado.deps, redactor=RedactorRoto())
+    estado.deps = Dependencias(estado.datos, estado.deps.extractor, RedactorRoto())
     r = interpretar(api)
     assert r.status_code == 500
     assert r.json() == {"detail": "Error interno", "request_id": r.headers["X-Request-ID"]}
@@ -333,7 +333,7 @@ def test_respuesta_inconsistente_falla_en_el_servidor_no_en_el_cliente(api, llm,
             return 12345  # no es texto: el contrato lo rechaza al construir la respuesta
 
     llm.responde(extraccion(pide("2 kola 600", cantidad=2, **KOLA600)))
-    estado.deps = dataclasses.replace(estado.deps, redactor=RedactorMalo())
+    estado.deps = Dependencias(estado.datos, estado.deps.extractor, RedactorMalo())
     r = interpretar(api)
     assert r.status_code == 500 and r.json()["detail"] == "Error interno"
 

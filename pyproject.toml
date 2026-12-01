@@ -5,6 +5,7 @@ testpaths = ["tests"]
 addopts = "-m 'not llm'"
 markers = [
     "datos: usa los parquets reales de datos/ (se marca sola); excluir con -m 'not datos'",
+    "trazas: activa MLflow con un almacén sqlite temporal para inspeccionar las trazas (sin red)",
     "llm: llama al LLM real vía OpenRouter (clave en .env, cuesta dinero); solo con -m llm",
 ]
 
