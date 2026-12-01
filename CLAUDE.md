@@ -42,7 +42,7 @@ LangChain (orquestación; modelos vía OpenRouter con `langchain-openai`, claves
 
 ```bash
 pip install -r requirements.txt
-pytest
+pytest                                     # sin LLM real; `-m llm` lo incluye (cuesta dinero)
 ruff check .
 uvicorn novapedidos.api:app --app-dir src --host 0.0.0.0 --port 8000   # API (--reload en desarrollo)
 mlflow ui                                  # seguimiento de experimentos

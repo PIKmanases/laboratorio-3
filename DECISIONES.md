@@ -66,6 +66,30 @@ Orden: buscar cliente -> `extraer` -> fuera de alcance -> `resolver` -> `calcula
   `novapedidos.api` (estructura de `CLAUDE.md`), no `app.api`; `--app-dir src` porque el paquete aún no
   se instala (`0.0.0.0`: `127.0.0.1` no es alcanzable desde fuera de un contenedor).
 
+## Pruebas de la API sin LLM
+
+- **API inyectable**: `crear_app(estado=...)`. `Estado` agrupa pipeline (datos, extractor, redactor), URI de
+  MLflow y el verificador de MLflow (`verificar_mlflow`); con `estado` no se toca disco, red ni `.env`. Sin
+  él, el `lifespan` inicializa todo (`inicializar`). `app = crear_app()` es el objeto que sirve uvicorn.
+- **Dobles** (`tests/conftest.py`): `datos_falsos` (mini catálogo en memoria), `llm` (cadena falsa del
+  `Extractor` REAL: así se ejercitan reintentos y trazabilidad), `mlflow` (vivo/caído) y los clientes `api`
+  y `api_degradada`. Un fixture automático **prohíbe abrir conexiones de red** en toda prueba que no sea
+  `@llm`: si algo intentara llamar a OpenRouter o MLflow, la prueba falla.
+- **Marcas**: `datos` (parquets reales; se aplica sola a quien use el fixture `datos` o `cargar_datos`) y
+  `llm` (LLM real; fuera por defecto con `addopts = -m 'not llm'`, se corre con `pytest -m llm`).
+  Rápido y sin datos reales: `pytest -m "not datos"`.
+- **Contrato cubierto** (`test_api_contrato.py`, `test_api_health.py`, `test_api_arranque.py`): 422 (13 entradas
+  inválidas con su `loc`, campos faltantes, cuerpos que no son JSON-objeto), 404 sin gastar tokens, forma
+  exacta de la respuesta (campos, tipos, fecha `AAAA-MM-DD`, sin metadatos internos), comportamiento
+  (descuento, hora de corte, unidades, corrección, ambiguo, inexistente, agotado, crédito, contradicción
+  del LLM), fallos (LLM caído = 200 en revisión; 500 genérico; 503 degradada) y `/health`.
+- **Hallazgo**: con el servicio degradado, una entrada inválida responde 503 y no 422 (la dependencia del
+  pipeline se resuelve antes de validar el cuerpo). Se acepta: sin servicio no tiene sentido validar.
+- **Hallazgo**: `Estado.verificar_mlflow` por defecto se resuelve al llamar y no al definir la clase; si no,
+  sustituir `mlflow_disponible` en pruebas no tenía efecto y se habría consultado la red.
+- **CI** (`.github/workflows/tests.yml`): en cada push y PR, Python 3.10 y 3.12, `ruff check`, `ruff format
+  --check` y pytest en dos pasos (sin datos reales; con los parquets del repo). Sin claves ni red.
+
 ## Primera medición real (dev set, 84 casos)
 
 Pipeline completo con LLM real, modelo `inclusionai/ling-3.0-flash` (`LLM_MODEL_BASICO`), prompt `v1`,
