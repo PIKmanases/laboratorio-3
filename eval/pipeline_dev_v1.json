@@ -1,0 +1,885 @@
+{
+  "resumen": {
+    "modelo": "inclusionai/ling-3.0-flash",
+    "version_prompt": "v1",
+    "casos": 84,
+    "estado_correcto": "84/84 = 100.0%",
+    "total_correcto": "84/84 = 100.0%",
+    "totalmente_correctos": "83/84 = 98.8%",
+    "extracciones_fallidas": 0,
+    "latencia_promedio_s": 6.93,
+    "latencia_mediana_s": 5.43,
+    "latencia_max_s": 28.41,
+    "tokens_promedio": 6655
+  },
+  "casos": [
+    {
+      "id": "D001",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 10.59,
+      "tokens": 6868
+    },
+    {
+      "id": "D002",
+      "tipo": "fuera_de_alcance",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 2.3,
+      "tokens": 5834
+    },
+    {
+      "id": "D003",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.43,
+      "tokens": 6185
+    },
+    {
+      "id": "D004",
+      "tipo": "audio",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 10.26,
+      "tokens": 7091
+    },
+    {
+      "id": "D005",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.27,
+      "tokens": 6403
+    },
+    {
+      "id": "D006",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.58,
+      "tokens": 6008
+    },
+    {
+      "id": "D007",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.98,
+      "tokens": 6615
+    },
+    {
+      "id": "D008",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 14.19,
+      "tokens": 7365
+    },
+    {
+      "id": "D009",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 9.77,
+      "tokens": 7218
+    },
+    {
+      "id": "D010",
+      "tipo": "credito",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.54,
+      "tokens": 6556
+    },
+    {
+      "id": "D011",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.6,
+      "tokens": 6096
+    },
+    {
+      "id": "D012",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.44,
+      "tokens": 6140
+    },
+    {
+      "id": "D013",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 14.59,
+      "tokens": 7811
+    },
+    {
+      "id": "D014",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.42,
+      "tokens": 6289
+    },
+    {
+      "id": "D015",
+      "tipo": "sin_cantidad",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.08,
+      "tokens": 6233
+    },
+    {
+      "id": "D016",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.1,
+      "tokens": 6080
+    },
+    {
+      "id": "D017",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.25,
+      "tokens": 6072
+    },
+    {
+      "id": "D018",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.94,
+      "tokens": 6085
+    },
+    {
+      "id": "D019",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.83,
+      "tokens": 6539
+    },
+    {
+      "id": "D020",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.73,
+      "tokens": 6521
+    },
+    {
+      "id": "D021",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 14.07,
+      "tokens": 7720
+    },
+    {
+      "id": "D022",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.21,
+      "tokens": 6145
+    },
+    {
+      "id": "D023",
+      "tipo": "credito",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.65,
+      "tokens": 6603
+    },
+    {
+      "id": "D024",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.34,
+      "tokens": 6192
+    },
+    {
+      "id": "D025",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.12,
+      "tokens": 6075
+    },
+    {
+      "id": "D026",
+      "tipo": "sin_cantidad",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 8.72,
+      "tokens": 6822
+    },
+    {
+      "id": "D027",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 7.44,
+      "tokens": 6744
+    },
+    {
+      "id": "D028",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.23,
+      "tokens": 6453
+    },
+    {
+      "id": "D029",
+      "tipo": "credito",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 11.88,
+      "tokens": 7320
+    },
+    {
+      "id": "D030",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.4,
+      "tokens": 6101
+    },
+    {
+      "id": "D031",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.42,
+      "tokens": 6554
+    },
+    {
+      "id": "D032",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.16,
+      "tokens": 6651
+    },
+    {
+      "id": "D033",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 2.98,
+      "tokens": 6117
+    },
+    {
+      "id": "D034",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.6,
+      "tokens": 6701
+    },
+    {
+      "id": "D035",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 16.36,
+      "tokens": 8334
+    },
+    {
+      "id": "D036",
+      "tipo": "no_existe",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 13.72,
+      "tokens": 7596
+    },
+    {
+      "id": "D037",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.95,
+      "tokens": 6273
+    },
+    {
+      "id": "D038",
+      "tipo": "fuera_de_alcance",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 1.84,
+      "tokens": 5876
+    },
+    {
+      "id": "D039",
+      "tipo": "no_existe",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.94,
+      "tokens": 6553
+    },
+    {
+      "id": "D040",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.95,
+      "tokens": 6284
+    },
+    {
+      "id": "D041",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.45,
+      "tokens": 6501
+    },
+    {
+      "id": "D042",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.29,
+      "tokens": 6515
+    },
+    {
+      "id": "D043",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 2.68,
+      "tokens": 6034
+    },
+    {
+      "id": "D044",
+      "tipo": "habitual",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.33,
+      "tokens": 6133
+    },
+    {
+      "id": "D045",
+      "tipo": "no_existe",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 28.41,
+      "tokens": 9458
+    },
+    {
+      "id": "D046",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 9.02,
+      "tokens": 6920
+    },
+    {
+      "id": "D047",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.17,
+      "tokens": 6256
+    },
+    {
+      "id": "D048",
+      "tipo": "no_existe",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.35,
+      "tokens": 6598
+    },
+    {
+      "id": "D049",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.95,
+      "tokens": 6511
+    },
+    {
+      "id": "D050",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.69,
+      "tokens": 6102
+    },
+    {
+      "id": "D051",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.24,
+      "tokens": 6206
+    },
+    {
+      "id": "D052",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.49,
+      "tokens": 6290
+    },
+    {
+      "id": "D053",
+      "tipo": "audio",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 13.27,
+      "tokens": 7666
+    },
+    {
+      "id": "D054",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 12.3,
+      "tokens": 7503
+    },
+    {
+      "id": "D055",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.51,
+      "tokens": 6138
+    },
+    {
+      "id": "D056",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.68,
+      "tokens": 6370
+    },
+    {
+      "id": "D057",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 8.23,
+      "tokens": 6881
+    },
+    {
+      "id": "D058",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.48,
+      "tokens": 6164
+    },
+    {
+      "id": "D059",
+      "tipo": "audio",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.4,
+      "tokens": 6499
+    },
+    {
+      "id": "D060",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.16,
+      "tokens": 6251
+    },
+    {
+      "id": "D061",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.62,
+      "tokens": 6161
+    },
+    {
+      "id": "D062",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 22.7,
+      "tokens": 9097
+    },
+    {
+      "id": "D063",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.46,
+      "tokens": 6123
+    },
+    {
+      "id": "D064",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": false,
+      "extraccion_fallida": false,
+      "latencia_s": 9.88,
+      "tokens": 7141,
+      "diferencias": {
+        "pendientes": {
+          "obtuvo": [
+            [
+              "producto_no_existe",
+              []
+            ]
+          ],
+          "esperaba": [
+            [
+              "producto_ambiguo",
+              [
+                "B01",
+                "B02",
+                "B03"
+              ]
+            ]
+          ]
+        },
+        "motivos": {
+          "obtuvo": [
+            "producto_no_existe"
+          ],
+          "esperaba": [
+            "producto_ambiguo"
+          ]
+        }
+      }
+    },
+    {
+      "id": "D065",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.67,
+      "tokens": 6487
+    },
+    {
+      "id": "D066",
+      "tipo": "fuera_de_alcance",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 2.04,
+      "tokens": 5906
+    },
+    {
+      "id": "D067",
+      "tipo": "agotado",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 10.17,
+      "tokens": 7335
+    },
+    {
+      "id": "D068",
+      "tipo": "sin_cantidad",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 16.24,
+      "tokens": 7837
+    },
+    {
+      "id": "D069",
+      "tipo": "fuera_de_alcance",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 1.87,
+      "tokens": 5877
+    },
+    {
+      "id": "D070",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 19.31,
+      "tokens": 8456
+    },
+    {
+      "id": "D071",
+      "tipo": "credito",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 5.47,
+      "tokens": 6374
+    },
+    {
+      "id": "D072",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 9.28,
+      "tokens": 7146
+    },
+    {
+      "id": "D073",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 7.28,
+      "tokens": 6891
+    },
+    {
+      "id": "D074",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.89,
+      "tokens": 6661
+    },
+    {
+      "id": "D075",
+      "tipo": "credito",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.93,
+      "tokens": 6236
+    },
+    {
+      "id": "D076",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 7.43,
+      "tokens": 6819
+    },
+    {
+      "id": "D077",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 7.99,
+      "tokens": 6943
+    },
+    {
+      "id": "D078",
+      "tipo": "sin_cantidad",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.16,
+      "tokens": 6241
+    },
+    {
+      "id": "D079",
+      "tipo": "simple",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 15.15,
+      "tokens": 7877
+    },
+    {
+      "id": "D080",
+      "tipo": "varios_mensajes",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 6.15,
+      "tokens": 6591
+    },
+    {
+      "id": "D081",
+      "tipo": "correccion",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 4.12,
+      "tokens": 6385
+    },
+    {
+      "id": "D082",
+      "tipo": "ambiguo",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.98,
+      "tokens": 6260
+    },
+    {
+      "id": "D083",
+      "tipo": "fuera_de_alcance",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 1.68,
+      "tokens": 5863
+    },
+    {
+      "id": "D084",
+      "tipo": "unidades",
+      "estado_ok": true,
+      "total_ok": true,
+      "correcto": true,
+      "extraccion_fallida": false,
+      "latencia_s": 3.78,
+      "tokens": 6202
+    }
+  ]
+}

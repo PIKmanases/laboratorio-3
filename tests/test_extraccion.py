@@ -24,7 +24,7 @@ from novapedidos.extractor import (
     validar_trazabilidad,
 )
 from novapedidos.pedido import (
-    ClienteDesconocido,
+    ClienteNoEncontrado,
     construir_pedido,
     pedido_por_falla_de_extraccion,
 )
@@ -123,7 +123,6 @@ def test_descripciones_explican_las_convenciones():
 @pytest.mark.parametrize(
     "carga",
     [
-        {"es_pedido": False, "usa_historial": True},  # no es pedido pero repite el anterior
         {"es_pedido": True},  # pedido vacío
         {"es_pedido": True, "operaciones": [{"texto": "x", "producto": "x", "cantidad": 0}]},
         {"es_pedido": True, "operaciones": [{"texto": "x", "producto": "x", "cantidad": 99999}]},
@@ -445,9 +444,9 @@ def test_falla_de_extraccion_deja_el_pedido_en_revision_humana(datos):
     assert p.pendientes[0].texto == "hola | necesito cosas"
 
 
-def test_cliente_desconocido_no_se_enmascara_con_el_respaldo(datos):
+def test_cliente_no_encontrado_no_se_enmascara_con_el_respaldo(datos):
     solicitud = SOLICITUD.model_copy(update={"cliente_id": "C999"})
-    with pytest.raises(ClienteDesconocido):
+    with pytest.raises(ClienteNoEncontrado):
         procesar(solicitud, extractor_con(OutputParserException("x")), datos)
 
 

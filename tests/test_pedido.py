@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from novapedidos.datos import cargar_datos
-from novapedidos.pedido import ClienteDesconocido, construir_pedido
+from novapedidos.pedido import ClienteNoEncontrado, construir_pedido
 from novapedidos.reglas import (
     LineaHistorial,
     ultimo_pedido_entregado,
@@ -431,8 +431,8 @@ def test_pedido_sin_nada_que_entregar_ni_revisar_es_fuera_de_alcance(datos):
     assert p.estado is Estado.FUERA_DE_ALCANCE
 
 
-def test_cliente_desconocido(datos):
-    with pytest.raises(ClienteDesconocido):
+def test_cliente_no_encontrado(datos):
+    with pytest.raises(ClienteNoEncontrado):
         pedido([item("kola", "B01", 1)], cliente="C999", datos=datos)
 
 

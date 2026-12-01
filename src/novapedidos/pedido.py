@@ -5,11 +5,12 @@ Orquesta las funciones puras de `reglas.py`; no hace E/S ni llama a ningún mode
 
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from decimal import Decimal
 
 from . import reglas, resolucion
-from .reglas import Datos, Producto
+from .reglas import Cliente, Datos, Producto
 from .schemas import (
     Accion,
     Estado,
@@ -25,8 +26,46 @@ from .schemas import (
 )
 
 
-class ClienteDesconocido(KeyError):
-    """El `cliente_id` no existe en `clientes.parquet`."""
+class ClienteNoEncontrado(KeyError):
+    """El `cliente_id` no existe en `clientes.parquet` (la API lo traduce a 404)."""
+
+
+def buscar_cliente(cliente_id: str, datos: Datos) -> Cliente:
+    cliente = datos.clientes.get(cliente_id)
+    if cliente is None:
+        raise ClienteNoEncontrado(cliente_id)
+    return cliente
+
+
+@dataclass
+class PedidoResuelto:
+    """Resultado de `resolver_operaciones`: qué se pidió (sku -> unidades de venta, en orden de
+    aparición) y qué quedó sin resolver."""
+
+    pedidas: dict[str, int] = field(default_factory=dict)
+    pendientes: list[Pendiente] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class LineaCalculada:
+    sku: str
+    cantidad: int
+    precio_unitario: Decimal
+    descuento_pct: int
+    subtotal: Decimal
+
+
+@dataclass
+class Calculo:
+    """Pedido calculado con `Decimal`; se convierte a `float` solo en `a_pedido`."""
+
+    estado: Estado
+    lineas: list[LineaCalculada] = field(default_factory=list)
+    total: Decimal = Decimal(0)
+    fecha_entrega: date | None = None
+    sustituciones: list[Sustitucion] = field(default_factory=list)
+    pendientes: list[Pendiente] = field(default_factory=list)
+    motivos_revision: list[MotivoRevision] = field(default_factory=list)
 
 
 def _resolver(
@@ -50,15 +89,9 @@ def _unidades_de_venta(producto: Producto, op: Operacion) -> int | None:
     return reglas.a_unidades_venta(sueltas, producto.unidades_por_empaque)
 
 
-def construir_pedido(
-    cliente_id: str, fecha_hora: datetime, extraccion: Extraccion, datos: Datos
-) -> Pedido:
-    if not extraccion.es_pedido:
-        return Pedido(estado=Estado.FUERA_DE_ALCANCE)
-
-    cliente = datos.clientes.get(cliente_id)
-    if cliente is None:
-        raise ClienteDesconocido(cliente_id)
+def resolver_operaciones(extraccion: Extraccion, cliente_id: str, datos: Datos) -> PedidoResuelto:
+    """Operaciones -> qué se pidió. Primero lo de siempre (si aplica), luego las operaciones del
+    mensaje en orden: por cada una, resolver -> convertir unidades -> consolidar."""
     productos = datos.productos
 
     pendientes: list[Pendiente] = []
@@ -134,8 +167,17 @@ def construir_pedido(
         # 3. Consolidar: agregar suma, corregir reemplaza, quitar elimina.
         pedidas = reglas.consolidar(pedidas, accion, sku, cantidad)
 
-    # Orden fijo del pipeline: resolver -> convertir unidades -> consolidar (arriba) ->
-    # disponibilidad y sustitutos -> descuentos -> totales -> crédito -> fecha -> estado.
+    return PedidoResuelto(pedidas, pendientes)
+
+
+def calcular_pedido(
+    resuelto: PedidoResuelto, cliente: Cliente, fecha_hora: datetime, datos: Datos
+) -> Calculo:
+    """Orden fijo del pipeline, después de resolver: disponibilidad y sustitutos -> descuentos ->
+    totales -> crédito -> fecha -> estado. Todo en `Decimal`."""
+    productos = datos.productos
+    pedidas = resuelto.pedidas
+    pendientes = list(resuelto.pendientes)
 
     # §4 agotados: sustituto disponible o pendiente.
     finales: dict[str, int] = {}
@@ -161,7 +203,7 @@ def construir_pedido(
         finales[entrega.sku] = finales.get(entrega.sku, 0) + cantidad
 
     # §5 precios y descuentos.
-    lineas: list[Linea] = []
+    lineas: list[LineaCalculada] = []
     total = Decimal(0)
     for sku, cantidad in finales.items():
         p = productos[sku]
@@ -169,12 +211,12 @@ def construir_pedido(
         sub = reglas.subtotal(cantidad, p.precio, desc)
         total += sub
         lineas.append(
-            Linea(
+            LineaCalculada(
                 sku=sku,
                 cantidad=cantidad,
-                precio_unitario=float(p.precio),
+                precio_unitario=p.precio,
                 descuento_pct=desc,
-                subtotal=float(sub),
+                subtotal=sub,
             )
         )
 
@@ -192,17 +234,50 @@ def construir_pedido(
     else:
         # Dijo ser pedido pero no quedó nada que entregar ni nada que revisar
         # (p. ej. quitó todo): equivale a un mensaje sin pedido.
-        return Pedido(estado=Estado.FUERA_DE_ALCANCE)
+        return Calculo(estado=Estado.FUERA_DE_ALCANCE)
 
-    return Pedido(
+    return Calculo(
         estado=estado,
         lineas=lineas,
-        total=float(total),
+        total=total,
         fecha_entrega=reglas.fecha_entrega(cliente.dias_visita, fecha_hora),
         sustituciones=sustituciones,
         pendientes=pendientes,
         motivos_revision=motivos,
     )
+
+
+def a_pedido(calculo: Calculo) -> Pedido:
+    """Único punto donde `Decimal` pasa a `float`. Pydantic valida las invariantes del pedido."""
+    return Pedido(
+        estado=calculo.estado,
+        lineas=[
+            Linea(
+                sku=ln.sku,
+                cantidad=ln.cantidad,
+                precio_unitario=float(ln.precio_unitario),
+                descuento_pct=ln.descuento_pct,
+                subtotal=float(ln.subtotal),
+            )
+            for ln in calculo.lineas
+        ],
+        total=float(calculo.total),
+        fecha_entrega=calculo.fecha_entrega,
+        sustituciones=calculo.sustituciones,
+        pendientes=calculo.pendientes,
+        motivos_revision=calculo.motivos_revision,
+    )
+
+
+def construir_pedido(
+    cliente_id: str, fecha_hora: datetime, extraccion: Extraccion, datos: Datos
+) -> Pedido:
+    """Extracción -> `Pedido` (sin mensaje al cliente). Compone las etapas de `pipeline.py`."""
+    if not extraccion.es_pedido_efectivo:
+        return Pedido(estado=Estado.FUERA_DE_ALCANCE)
+    cliente = buscar_cliente(cliente_id, datos)
+    resuelto = resolver_operaciones(extraccion, cliente_id, datos)
+    return a_pedido(calcular_pedido(resuelto, cliente, fecha_hora, datos))
 
 
 def pedido_por_falla_de_extraccion(
@@ -213,9 +288,7 @@ def pedido_por_falla_de_extraccion(
     Nunca se descarta en silencio un mensaje que quizá era un pedido: queda en revisión
     humana con el texto original, sin líneas ni total.
     """
-    cliente = datos.clientes.get(cliente_id)
-    if cliente is None:
-        raise ClienteDesconocido(cliente_id)
+    cliente = buscar_cliente(cliente_id, datos)
     texto = " | ".join(mensajes)[:200]
     return Pedido(
         estado=Estado.REQUIERE_REVISION,

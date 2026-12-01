@@ -31,9 +31,13 @@ def test_campos_desconocidos_se_rechazan():
         Operacion(texto="kola", producto="kola", precio=1)
 
 
-def test_extraccion_fuera_de_alcance_no_trae_items():
-    with pytest.raises(ValidationError):
-        Extraccion(es_pedido=False, operaciones=[Operacion(texto="kola", producto="kola")])
+def test_extraccion_contradictoria_se_trata_como_pedido():
+    op = Operacion(texto="kola", producto="kola")
+    assert Extraccion(es_pedido=False, operaciones=[op]).es_pedido_efectivo
+    assert Extraccion(es_pedido=False, usa_historial=True).es_pedido_efectivo
+    assert not Extraccion(es_pedido=False).es_pedido_efectivo
+    with pytest.raises(ValidationError):  # lo contrario sí es inválido: pedido sin nada
+        Extraccion(es_pedido=True)
 
 
 def test_pedido_total_debe_sumar_subtotales():
