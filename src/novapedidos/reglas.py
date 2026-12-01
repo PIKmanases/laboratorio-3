@@ -30,6 +30,8 @@ class Producto:
     precio: Decimal  # Decimal, no float: el redondeo de dinero debe ser exacto
     disponible: bool
     sustituto_sku: str | None = None
+    presentacion: str = ""  # solo informativo (el catálogo del prompt); las reglas no lo usan
+    unidad_venta: str = ""  # fardo | caja | display | quintal (idem)
 
 
 @dataclass(frozen=True)

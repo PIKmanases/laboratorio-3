@@ -40,6 +40,8 @@ def cargar_datos(directorio: Path = DIR_DATOS) -> Datos:
             precio=Decimal(str(f["precio"])),
             disponible=bool(f["disponible"]),
             sustituto_sku=f["sustituto_sku"],
+            presentacion=f["presentacion"],
+            unidad_venta=f["unidad_venta"],
         )
         for f in leer("productos")
     }

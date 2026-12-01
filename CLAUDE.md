@@ -25,7 +25,7 @@ LangChain (orquestación; modelos vía OpenRouter con `langchain-openai`, claves
 ## Arquitectura
 
 - `reglas.py`: **funciones puras** y dataclasses simples (`Producto`, `Cliente`, `Escala`, ...). Solo biblioteca estándar: nada de pandas, Pydantic, LLM ni FastAPI. Dinero en `Decimal`; días de visita como enteros 0-6. Un test lo verifica.
-- `pedido.py`: ensambla el `Pedido` con las reglas. `datos.py`: único lugar que usa pandas. `schemas.py`: contrato Pydantic. `extractor.py`: cadena LangChain mensajes -> `Extraccion` (el LLM solo interpreta; el esquema NO tiene precio, descuento, total, fecha ni estado; `extra="forbid"`), con validación, reintentos y fallback a revisión humana. `ejemplos/extracciones_dev.jsonl`: extracciones escritas a mano (gold) de 10 casos.
+- `pedido.py`: ensambla el `Pedido` con las reglas. `datos.py`: único lugar que usa pandas. `schemas.py`: contrato Pydantic. `extractor.py`: cadena LangChain mensajes -> `Extraccion` (el LLM solo interpreta; el esquema NO tiene precio, descuento, total, fecha ni estado; `extra="forbid"`), con validación, reintentos y fallback a revisión humana. `prompts/extraccion_vN.md` (+ `_ejemplos.json`): prompt versionado; al cambiarlo crea una versión nueva. `Extractor` se crea una vez al arrancar. `servicio.procesar`: LLM + reglas, con respaldo a revisión humana. `scripts/validar_extraccion.py`: valida el prompt con el LLM real (no es un test de pytest). `ejemplos/extracciones_dev.jsonl`: extracciones escritas a mano (gold) de 10 casos.
 
 ## Convenciones
 
