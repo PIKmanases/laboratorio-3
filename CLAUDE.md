@@ -27,7 +27,7 @@ LangChain (orquestación; modelos vía OpenRouter con `langchain-openai`, claves
 - `reglas.py`: **funciones puras** y dataclasses simples (`Producto`, `Cliente`, `Escala`, ...). Solo biblioteca estándar: nada de pandas, Pydantic, LLM ni FastAPI. Dinero en `Decimal`; días de visita como enteros 0-6. Un test lo verifica.
 - `resolucion.py` (puro): mención -> `Resuelto`/`Ambiguo`/`NoExiste`. Cascada: sinónimo exacto -> difuso -> candidatos del LLM, más salvaguarda de ambigüedad; quitar/corregir buscan primero entre los skus ya pedidos; opciones ordenadas, con agotados, sin filtrar por categoría. Orden del pipeline en `pedido.py`: resolver -> convertir unidades (si resuelto) -> consolidar -> disponibilidad/sustitutos -> descuentos -> totales -> crédito -> fecha -> estado.
 - `mensaje.py`: `mensaje_cliente` híbrido. Plantilla por defecto (saludo, líneas con nombre de catálogo y unidad de venta, sustituciones, pendientes/crédito, fecha en español con diccionarios, cierre); `MENSAJE_LLM=true` en `.env` deja que el LLM la reescriba, pero `problemas_del_mensaje` valida contra el pedido (productos, cantidades, fecha, montos, asesor) y, si falla, se usa la plantilla.
-- `pedido.py`: ensambla el `Pedido` con las reglas. `datos.py`: único lugar que usa pandas. `schemas.py`: contrato Pydantic. `extractor.py`: cadena LangChain mensajes -> `Extraccion` (el LLM solo interpreta; el esquema NO tiene precio, descuento, total, fecha ni estado; `extra="forbid"`), con validación, reintentos y fallback a revisión humana. `prompts/extraccion_vN.md` (+ `_ejemplos.json`): prompt versionado; al cambiarlo crea una versión nueva. `Extractor` se crea una vez al arrancar. `servicio.procesar`: LLM + reglas, con respaldo a revisión humana. `scripts/validar_extraccion.py`: valida el prompt con el LLM real (no es un test de pytest). `ejemplos/extracciones_dev.jsonl`: extracciones escritas a mano (gold) de 10 casos.
+- `pedido.py`: ensambla el `Pedido` con las reglas. `datos.py`: único lugar que usa pandas. `schemas.py`: contrato Pydantic. `extractor.py`: cadena LangChain mensajes -> `Extraccion` (el LLM solo interpreta; el esquema NO tiene precio, descuento, total, fecha ni estado; `extra="forbid"`), con validación, reintentos y fallback a revisión humana. `prompts/extraccion_vN.md` (+ `_ejemplos.json`): prompt versionado; al cambiarlo crea una versión nueva. `Extractor` se crea una vez al arrancar. `servicio.procesar`: LLM + reglas, con respaldo a revisión humana. `pipeline.py`: `interpretar(solicitud, deps)` orquesta sin reglas propias (etapas `extraer`/`resolver`/`calcular`/`generar_mensaje`; metadatos aparte). `api.py`: FastAPI (lifespan, `POST /v1/pedidos/interpretar`, `GET /health`); solo traduce a HTTP. `scripts/validar_extraccion.py`: valida el prompt con el LLM real (no es un test de pytest). `ejemplos/extracciones_dev.jsonl`: extracciones escritas a mano (gold) de 10 casos.
 
 ## Convenciones
 
@@ -44,7 +44,7 @@ LangChain (orquestación; modelos vía OpenRouter con `langchain-openai`, claves
 pip install -r requirements.txt
 pytest
 ruff check .
-uvicorn novapedidos.api:app --reload      # API
+uvicorn novapedidos.api:app --app-dir src --host 0.0.0.0 --port 8000   # API (--reload en desarrollo)
 mlflow ui                                  # seguimiento de experimentos
 docker compose up --build                  # API + MLflow
 ```

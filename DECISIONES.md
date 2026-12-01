@@ -43,6 +43,29 @@ Orden: buscar cliente -> `extraer` -> fuera de alcance -> `resolver` -> `calcula
 5. **Fuera de alcance de verdad** (`es_pedido=false`, sin operaciones ni historial): respuesta inmediata
    con mensaje neutro; no corren resolver ni calcular.
 
+## API (`src/novapedidos/api.py`)
+
+- **`def`, no `async def`**, en el endpoint: la llamada al LLM (`invoke`) bloquea; dentro de un
+  `async def` congelaría el event loop y a todos los clientes. FastAPI corre los `def` en un pool de hilos.
+- **Arranque único (`lifespan`)**: parquets, cliente del LLM + pipeline y MLflow, todo en `app.state.estado`.
+  `inicializar()` nunca lanza: si falta la clave o los datos, el proceso arranca **degradado** y las
+  solicitudes responden **503** (mejor que un contenedor que reinicia en bucle y sin pista en `/health`).
+- **MLflow**: al arrancar solo `set_tracking_uri` (no abre conexión, no puede bloquear). El experimento
+  y las corridas llegarán con el registro de métricas.
+- **Errores**: cliente desconocido 404; entrada inválida 422 (`PedidoRequest` = `Solicitud`, con tope de
+  20 mensajes de 2000 caracteres y sin mensajes en blanco, para acotar el gasto de tokens); servicio sin
+  inicializar 503; resto 500 con texto genérico y `request_id` (el traceback va al log). Un fallo del LLM
+  **no** es error HTTP: devuelve 200 con `requiere_revision` (decisión del pipeline).
+- **`GET /health`** siempre 200: `{"estado":"ok"}` o `{"estado":"degradado","motivo":"..."}`. Revisa datos,
+  que el LLM se haya podido configurar (la clave) y `GET {MLFLOW_TRACKING_URI}/health` con timeout de 1,5 s.
+  Nunca llama a OpenRouter. Contra: con MLflow caído cada sondeo tarda hasta 1,5 s.
+- **Log por solicitud**: `request_id`, método, ruta, status HTTP, `cliente`, `estado`, tokens y latencia.
+  No se registran claves ni el texto de los mensajes. `X-Request-ID` entrante se respeta si es válido
+  (`[A-Za-z0-9._-]{1,64}`); si no, se genera uno.
+- **Arranque**: `uvicorn novapedidos.api:app --app-dir src --host 0.0.0.0 --port 8000`. El módulo es
+  `novapedidos.api` (estructura de `CLAUDE.md`), no `app.api`; `--app-dir src` porque el paquete aún no
+  se instala (`0.0.0.0`: `127.0.0.1` no es alcanzable desde fuera de un contenedor).
+
 ## Primera medición real (dev set, 84 casos)
 
 Pipeline completo con LLM real, modelo `inclusionai/ling-3.0-flash` (`LLM_MODEL_BASICO`), prompt `v1`,
