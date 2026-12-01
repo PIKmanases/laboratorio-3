@@ -6,6 +6,7 @@ Se usa un almacén sqlite temporal (sin servidor ni red) y un modelo de chat fal
 import json
 import os
 import threading
+import time
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -87,11 +88,17 @@ PEDIDO_JSON = extraccion(pide("2 kola 600", cantidad=2, **KOLA600)).model_dump_j
 
 
 def ultima_traza():
-    mlflow.flush_trace_async_logging()
-    experimento = mlflow.get_experiment_by_name(mlflow.get_experiment(_actual()).name)
-    trazas_ = mlflow.search_traces(locations=[experimento.experiment_id], return_type="list")
-    assert len(trazas_) == 1, "se esperaba exactamente una traza"
-    return trazas_[0]
+    """La traza de la prueba. La exportación es asíncrona: se espera (hasta 10 s) a que llegue."""
+    experimento = _actual()
+    limite = time.monotonic() + 10
+    while True:
+        mlflow.flush_trace_async_logging()
+        encontradas = mlflow.search_traces(locations=[experimento], return_type="list")
+        if encontradas or time.monotonic() > limite:
+            break
+        time.sleep(0.2)
+    assert len(encontradas) == 1, f"se esperaba exactamente una traza, hay {len(encontradas)}"
+    return encontradas[0]
 
 
 def _actual() -> str:
