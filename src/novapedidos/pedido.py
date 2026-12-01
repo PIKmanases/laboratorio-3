@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from . import reglas
+from . import reglas, resolucion
 from .reglas import Datos, Producto
 from .schemas import (
     Accion,
@@ -29,26 +29,15 @@ class ClienteDesconocido(KeyError):
     """El `cliente_id` no existe en `clientes.parquet`."""
 
 
-def _candidatos(op: Operacion, productos: dict[str, Producto]) -> list[str]:
-    """SKUs que propuso el LLM y que SÍ existen en el catálogo (sin repetir).
+def _resolver(
+    op: Operacion, indice: resolucion.Indice, universo: set[str] | None
+) -> resolucion.Resolucion:
+    """Mención -> Resuelto | Ambiguo | NoExiste (cascada de `resolucion.resolver`).
 
-    Lo que el modelo diga nunca se acepta sin verificar: un sku inventado se descarta.
+    Lo que el LLM proponga en `candidatos` solo se usa como último recurso y siempre se valida
+    contra el catálogo: un sku inventado se descarta.
     """
-    return [c for c in dict.fromkeys(op.candidatos) if c in productos]
-
-
-def _resolver_sku(
-    op: Operacion, productos: dict[str, Producto]
-) -> tuple[str | None, Pendiente | None]:
-    """Devuelve el sku único o un pendiente. Nunca inventa un sku."""
-    validos = _candidatos(op, productos)
-    if len(validos) == 1:
-        return validos[0], None
-    if len(validos) > 1:
-        return None, Pendiente(
-            motivo=MotivoPendiente.PRODUCTO_AMBIGUO, texto=op.producto, opciones=validos
-        )
-    return None, Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=op.producto)
+    return resolucion.resolver(op.producto, indice, candidatos_llm=op.candidatos, universo=universo)
 
 
 def _unidades_de_venta(producto: Producto, op: Operacion) -> int | None:
@@ -97,40 +86,56 @@ def construir_pedido(
                     )
                 )
 
-    # §1-2 items del mensaje, en orden (las correcciones dependen del orden).
+    # Operaciones del mensaje, en orden (las correcciones dependen del orden).
+    # Por cada una: resolver -> convertir unidades (solo si quedó resuelta) -> consolidar.
+    indice = datos.indice or resolucion.construir_indice(productos, datos.sinonimos)
     for op in extraccion.operaciones:
-        if op.accion is Accion.QUITAR:
-            # Quitar solo actúa sobre lo que ya está pedido: si el producto no estaba
-            # (ni en lo habitual ni en el mensaje), no hace nada y no genera pendientes.
-            presentes = [c for c in _candidatos(op, productos) if c in pedidas]
-            if len(presentes) == 1:
-                del pedidas[presentes[0]]
-            elif len(presentes) > 1:  # ambiguo y varios presentes: no se adivina cuál quitar
-                pendientes.append(
-                    Pendiente(
-                        motivo=MotivoPendiente.PRODUCTO_AMBIGUO,
-                        texto=op.producto,
-                        opciones=presentes,
-                    )
-                )
-            continue
-        sku, pendiente = _resolver_sku(op, productos)
-        if pendiente is not None:
-            pendientes.append(pendiente)
-            continue
-        cantidad = _unidades_de_venta(productos[sku], op)
-        if cantidad is None:
+        accion = op.accion.value
+        mencion = resolucion.mencion_sin_cantidad(op.producto) or op.producto
+
+        # 1. Resolver. Quitar y corregir se refieren a lo que YA está en el pedido: se busca
+        #    primero entre esos skus ("sin desodorante fresco" no puede ser otra cosa).
+        sobre_el_pedido = op.accion in (Accion.QUITAR, Accion.CORREGIR)
+        resuelto = _resolver(op, indice, set(pedidas) if sobre_el_pedido else None)
+        if op.accion is Accion.CORREGIR and isinstance(resuelto, resolucion.NoExiste):
+            resuelto = _resolver(op, indice, None)  # corrige algo que no estaba: es un alta
+        if isinstance(resuelto, resolucion.Ambiguo):
             pendientes.append(
                 Pendiente(
-                    motivo=MotivoPendiente.CANTIDAD_NO_CONVERTIBLE,
-                    texto=op.producto,
-                    opciones=[sku],
+                    motivo=MotivoPendiente.PRODUCTO_AMBIGUO,
+                    texto=mencion,
+                    opciones=list(resuelto.opciones),  # ordenadas; incluyen agotados
                 )
             )
-        elif op.accion is Accion.CORREGIR:
-            pedidas[sku] = cantidad
+            continue
+        if isinstance(resuelto, resolucion.NoExiste):
+            if op.accion is not Accion.QUITAR:  # quitar algo que no estaba no hace nada
+                pendientes.append(
+                    Pendiente(motivo=MotivoPendiente.PRODUCTO_NO_EXISTE, texto=mencion)
+                )
+            continue
+        sku = resuelto.sku
+
+        # 2. Convertir unidades (necesita unidades_por_empaque, por eso va después de resolver).
+        if op.accion is Accion.QUITAR:
+            cantidad = 0
         else:
-            pedidas[sku] = pedidas.get(sku, 0) + cantidad
+            cantidad = _unidades_de_venta(productos[sku], op)
+            if cantidad is None:
+                pendientes.append(
+                    Pendiente(
+                        motivo=MotivoPendiente.CANTIDAD_NO_CONVERTIBLE,
+                        texto=mencion,
+                        opciones=[sku],
+                    )
+                )
+                continue
+
+        # 3. Consolidar: agregar suma, corregir reemplaza, quitar elimina.
+        pedidas = reglas.consolidar(pedidas, accion, sku, cantidad)
+
+    # Orden fijo del pipeline: resolver -> convertir unidades -> consolidar (arriba) ->
+    # disponibilidad y sustitutos -> descuentos -> totales -> crédito -> fecha -> estado.
 
     # §4 agotados: sustituto disponible o pendiente.
     finales: dict[str, int] = {}

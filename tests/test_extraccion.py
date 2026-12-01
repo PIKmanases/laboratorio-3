@@ -388,6 +388,19 @@ def test_trazabilidad_ignora_mayusculas_tildes_y_espacios():
         validar_trazabilidad(e, ["quiero arroz"])
 
 
+def test_trazabilidad_tolera_que_el_modelo_corrija_una_falta_pero_no_inventos():
+    def con_texto(t):
+        op = Operacion(texto=t, producto="azúcar", candidatos=["A05"])
+        return Extraccion(es_pedido=True, operaciones=[op])
+
+    mensaje = ["que sean 5 de azúúcar dulzura 5 lb"]
+    validar_trazabilidad(con_texto("que sean 5 de azúçar dulzura 5 lb"), mensaje)  # D020 real
+    with pytest.raises(ErrorTrazabilidad):
+        validar_trazabilidad(con_texto("que sean 6 de azúcar dulzura 5 lb"), mensaje)  # otro número
+    with pytest.raises(ErrorTrazabilidad):
+        validar_trazabilidad(con_texto("que sean 5 de frijol negro"), mensaje)
+
+
 # --------------------------------------------------------------------------- respaldo (servicio)
 
 SOLICITUD = Solicitud(cliente_id="C002", fecha_hora=datetime(2026, 12, 1, 9), mensajes=MSGS)

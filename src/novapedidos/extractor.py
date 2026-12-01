@@ -29,7 +29,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -41,6 +40,7 @@ from langchain_core.runnables import Runnable
 from pydantic import ValidationError
 
 from .reglas import Datos, Producto
+from .resolucion import coincide_palabra, normalizar
 from .schemas import Extraccion
 
 log = logging.getLogger(__name__)
@@ -183,21 +183,25 @@ def crear_llm(modelo: str | None = None, *, temperatura: float = 0.0) -> BaseCha
 # --------------------------------------------------------------------------- validación
 
 
-def _normalizar(texto: str) -> str:
-    sin_tildes = unicodedata.normalize("NFD", texto.lower())
-    sin_tildes = "".join(c for c in sin_tildes if unicodedata.category(c) != "Mn")
-    return " ".join(sin_tildes.split())
-
-
 def validar_trazabilidad(extraccion: Extraccion, mensajes: list[str]) -> None:
-    """Cada `texto` citado debe aparecer en los mensajes (sin distinguir mayúsculas ni tildes).
+    """Cada palabra del `texto` citado debe aparecer en los mensajes.
 
-    Evidencia de que el modelo no inventó operaciones. Lanza `ErrorTrazabilidad`.
+    Se ignoran mayúsculas, tildes y signos, y se toleran faltas de ortografía mínimas: a
+    veces el modelo "corrige" sin querer una falta del cliente al copiarla ("azúúcar" ->
+    "azúçar") y eso no es una invención. Una palabra o número que no está en los mensajes
+    sí lo es. Evidencia de que el modelo no inventó operaciones. Lanza `ErrorTrazabilidad`.
     """
-    original = _normalizar(" ".join(mensajes))
+    originales = set(normalizar(" ".join(mensajes)).split())
     for op in extraccion.operaciones:
-        if _normalizar(op.texto) not in original:
-            raise ErrorTrazabilidad(f"el texto citado no está en los mensajes: {op.texto!r}")
+        ausentes = [
+            t
+            for t in normalizar(op.texto).split()
+            if not any(coincide_palabra(t, o) for o in originales)
+        ]
+        if ausentes:
+            raise ErrorTrazabilidad(
+                f"el texto citado no está en los mensajes ({', '.join(ausentes)}): {op.texto!r}"
+            )
 
 
 # --------------------------------------------------------------------------- extracción

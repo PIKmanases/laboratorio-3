@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 HORA_CORTE = 14  # §7: desde las 14:00 el pedido cuenta como recibido al día siguiente
 UNIDADES_POR_DOCENA = 12
@@ -30,6 +31,7 @@ class Producto:
     precio: Decimal  # Decimal, no float: el redondeo de dinero debe ser exacto
     disponible: bool
     sustituto_sku: str | None = None
+    marca: str = ""  # familia del producto (la usa la salvaguarda de ambigüedad)
     presentacion: str = ""  # solo informativo (el catálogo del prompt); las reglas no lo usan
     unidad_venta: str = ""  # fardo | caja | display | quintal (idem)
 
@@ -70,6 +72,7 @@ class Datos:
     escala: tuple[Escala, ...]
     historial: tuple[LineaHistorial, ...]
     sinonimos: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # sku -> alias
+    indice: Any = None  # `resolucion.Indice` precalculado por `cargar_datos` (evita recrearlo)
 
 
 # --------------------------------------------------------------------------- §7 fecha
@@ -96,6 +99,26 @@ def a_unidades_venta(unidades_sueltas: int, unidades_por_empaque: int) -> int | 
     """Convierte unidades sueltas a unidades de venta; `None` si no es exacto (no se redondea)."""
     cociente, resto = divmod(unidades_sueltas, unidades_por_empaque)
     return cociente if resto == 0 and cociente > 0 else None
+
+
+def consolidar(pedidas: Mapping[str, int], accion: str, sku: str, cantidad: int) -> dict[str, int]:
+    """Aplica una operación ya resuelta (y con cantidad en unidades de venta) al pedido actual.
+
+    - "agregar": suma a lo ya pedido.
+    - "corregir": reemplaza la cantidad (la corrección explícita gana sobre la suma).
+    - "quitar": elimina la línea; si el sku no estaba, no hace nada.
+    Devuelve un dict nuevo; conserva el orden de aparición.
+    """
+    nuevo = dict(pedidas)
+    if accion == "agregar":
+        nuevo[sku] = nuevo.get(sku, 0) + cantidad
+    elif accion == "corregir":
+        nuevo[sku] = cantidad
+    elif accion == "quitar":
+        nuevo.pop(sku, None)
+    else:
+        raise ValueError(f"acción desconocida: {accion!r}")
+    return nuevo
 
 
 # --------------------------------------------------------------------------- §3 habitual

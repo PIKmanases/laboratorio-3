@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from novapedidos.datos import cargar_datos
 from novapedidos.pedido import ClienteDesconocido, construir_pedido
 from novapedidos.reglas import (
     LineaHistorial,
@@ -25,9 +26,15 @@ AHORA = datetime(2026, 12, 1, 9, 0)  # martes 09:00
 C_MARTES_VIERNES = "C002"  # martes,viernes; límite 12000, saldo 2500
 
 
+NOMBRES = {sku: p.nombre for sku, p in cargar_datos().productos.items()}
+
+
 def item(texto, sku=None, cantidad=None, **kw):
+    """Operación como la entregaría un LLM: `producto` es el nombre bien dicho del catálogo
+    cuando se da un sku, o el texto tal cual cuando no (ambiguo / no existe)."""
     candidatos = kw.pop("candidatos", [sku] if sku else [])
-    return Operacion(texto=texto, producto=texto, candidatos=candidatos, cantidad=cantidad, **kw)
+    producto = kw.pop("producto", NOMBRES.get(sku, texto))
+    return Operacion(texto=texto, producto=producto, candidatos=candidatos, cantidad=cantidad, **kw)
 
 
 def pedido(items, cliente=C_MARTES_VIERNES, cuando=AHORA, datos=None, **kw):
@@ -108,9 +115,17 @@ def test_sku_fuera_del_catalogo_es_no_existe(datos):
     assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_NO_EXISTE
 
 
-def test_un_solo_candidato_se_usa(datos):
-    p = pedido([item("kola", candidatos=["B01"], cantidad=1)], datos=datos)
+def test_un_solo_candidato_del_llm_se_acepta_si_la_mencion_lo_distingue(datos):
+    p = pedido([item("kola 600", candidatos=["B01"], cantidad=1)], datos=datos)
     assert p.lineas[0].sku == "B01"
+
+
+def test_salvaguarda_el_llm_elige_uno_pero_la_mencion_es_ambigua(datos):
+    # El LLM eligió B01, pero "kola" no dice el tamaño: el código no confía y lo marca ambiguo.
+    p = pedido([item("kola", candidatos=["B01"], producto="kola", cantidad=1)], datos=datos)
+    assert p.lineas == []
+    assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_AMBIGUO
+    assert p.pendientes[0].opciones == ["B01", "B02", "B03"]
 
 
 # --------------------------------------------------------------------------- agotados §4
@@ -266,6 +281,140 @@ def test_quitar_ambiguo_con_varios_presentes_pide_revision(datos):
 def test_quitar_sin_nada_pedido_es_fuera_de_alcance_y_no_rompe(datos):
     p = pedido([item("sin kola", "B01", accion=Accion.QUITAR)], datos=datos)
     assert p.estado is Estado.FUERA_DE_ALCANCE
+
+
+# ------------------------------------------------------------------- resolver en el pipeline
+
+
+def test_sin_desodorante_fresco_solo_puede_ser_lo_que_ya_se_pidio(datos):
+    # D040: lo de siempre + "pero sin desodorante fresco". Se agrega P04 al último pedido real.
+    base = ultimo_pedido_entregado("C023", datos.historial)
+    ultimo = max(
+        (h for h in datos.historial if h.cliente_id == "C023" and h.estado == "entregado"),
+        key=lambda h: (h.fecha_entrega, h.pedido_id),
+    )
+    extra = LineaHistorial(ultimo.pedido_id, "C023", ultimo.fecha_entrega, "P04", 2, "entregado")
+    con_p04 = replace(datos, historial=(*datos.historial, extra))
+    assert ultimo_pedido_entregado("C023", con_p04.historial) == {**base, "P04": 2}
+
+    quitar = item("sin desodorante fresco", accion=Accion.QUITAR, producto="desodorante fresco")
+    p = pedido([quitar], cliente="C023", datos=con_p04, usa_historial=True)
+    assert {ln.sku for ln in p.lineas} == set(base)  # P04 salió, el resto se queda
+    assert p.pendientes == []
+
+
+def test_quitar_lo_que_no_estaba_en_el_pedido_no_hace_nada_aunque_exista_en_el_catalogo(datos):
+    p = pedido(
+        [
+            item("kola", "B01", 2),
+            item("sin desodorante fresco", accion=Accion.QUITAR, producto="desodorante fresco"),
+        ],
+        datos=datos,
+    )
+    assert [ln.sku for ln in p.lineas] == ["B01"] and p.pendientes == []
+
+
+def test_quitar_ambiguo_global_pero_unico_en_el_pedido_quita_ese(datos):
+    p = pedido(
+        [
+            item("papel suave 4", "L04", 2),
+            item("kola", "B01", 1),
+            item("sin papel higiénico", accion=Accion.QUITAR, producto="papel higiénico"),
+        ],
+        datos=datos,
+    )
+    assert [ln.sku for ln in p.lineas] == ["B01"] and p.pendientes == []
+
+
+def test_quitar_ambiguo_con_dos_en_el_pedido_pide_revision_con_opciones_ordenadas(datos):
+    p = pedido(
+        [
+            item("papel 12", "L05", 1),
+            item("papel 4", "L04", 1),
+            item("sin papel", accion=Accion.QUITAR, producto="papel higiénico"),
+        ],
+        datos=datos,
+    )
+    assert p.pendientes[0].motivo is MotivoPendiente.PRODUCTO_AMBIGUO
+    assert p.pendientes[0].opciones == ["L04", "L05"]
+    assert p.pendientes[0].texto == "papel higiénico"
+
+
+def test_corregir_se_resuelve_contra_el_pedido_con_una_mencion_mas_corta(datos):
+    # D054: "1 papitas doradas" ... "Ah no, de papitas doradas 40 g mejor 4"
+    p = pedido(
+        [
+            item("1 papitas doradas", "S05", 1, producto="papitas doradas"),
+            item(
+                "de papitas doradas 40 g mejor 4",
+                "S05",
+                4,
+                accion=Accion.CORREGIR,
+                producto="papitas doradas 40 g",
+            ),
+        ],
+        datos=datos,
+    )
+    assert [(ln.sku, ln.cantidad) for ln in p.lineas] == [("S05", 4)]
+
+
+def test_corregir_algo_que_no_estaba_lo_agrega(datos):
+    p = pedido([item("mejor 5 de kola 600", "B01", 5, accion=Accion.CORREGIR)], datos=datos)
+    assert [(ln.sku, ln.cantidad) for ln in p.lineas] == [("B01", 5)]
+
+
+def test_pendiente_ambiguo_usa_la_mencion_sin_cantidad_y_opciones_ordenadas_con_agotados(datos):
+    p = pedido(
+        [
+            item(
+                "3 fardos de papel higiénico",
+                candidatos=["L05", "L04"],
+                cantidad=3,
+                producto="3 fardos de papel higiénico",
+            )
+        ],
+        datos=datos,
+    )
+    pen = p.pendientes[0]
+    assert pen.texto == "papel higiénico"  # sin la cantidad
+    assert pen.opciones == ["L04", "L05"]  # ordenadas; L05 está agotado y se incluye
+
+
+def test_ambiguo_cruza_categorias(datos):
+    p = pedido([item("pasta: 2", cantidad=2, producto="pasta")], datos=datos)
+    assert p.pendientes[0].opciones == ["A09", "A10", "P03"]
+
+
+def test_el_llm_resuelve_lo_que_el_codigo_no_puede(datos):
+    p = pedido(
+        [item("cuatro de juguitos", candidatos=["B10", "B09"], cantidad=4, producto="juguitos")],
+        datos=datos,
+    )
+    assert p.pendientes[0].texto == "juguitos" and p.pendientes[0].opciones == ["B09", "B10"]
+
+
+def test_convertir_unidades_solo_si_quedo_resuelto(datos):
+    # ambiguo + unidades sueltas: solo hay pendiente de ambigüedad, no de conversión
+    p = pedido(
+        [item("36 de aceite", cantidad=36, unidad=UnidadPedida.UNIDADES, producto="aceite")],
+        datos=datos,
+    )
+    assert [x.motivo for x in p.pendientes] == [MotivoPendiente.PRODUCTO_AMBIGUO]
+    # no existe + unidades sueltas: idem
+    p = pedido(
+        [item("36 cervezas", cantidad=36, unidad=UnidadPedida.UNIDADES, producto="cerveza")],
+        datos=datos,
+    )
+    assert [x.motivo for x in p.pendientes] == [MotivoPendiente.PRODUCTO_NO_EXISTE]
+
+
+def test_el_pipeline_consolida_antes_de_aplicar_agotados_y_descuentos(datos):
+    # 6 + 5 = 11 fardos (dos menciones): el descuento de bebidas (10+, 3%) usa lo consolidado
+    p = pedido([item("6 kola 600", "B01", 6), item("5 más", "B01", 5)], datos=datos)
+    assert p.lineas[0].cantidad == 11 and p.lineas[0].descuento_pct == 3
+    # A07 agotado se sustituye por A06 y se consolida con lo ya pedido de A06 ANTES del descuento
+    p = pedido([item("a", "A06", 5), item("b", "A07", 5)], datos=datos)
+    assert [(ln.sku, ln.cantidad, ln.descuento_pct) for ln in p.lineas] == [("A06", 10, 4)]
 
 
 # --------------------------------------------------------------------------- estado §8
