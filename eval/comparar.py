@@ -142,13 +142,13 @@ def percentil(xs: list[float], p: float) -> float:
     return xs[i] if i + 1 >= len(xs) else xs[i] * (1 - f) + xs[i + 1] * f
 
 
-def cargar_llamadas() -> dict[str, list[dict]]:
+def cargar_llamadas(max_rondas: int = 99) -> dict[str, list[dict]]:
     """config_id -> una fila por (caso, ronda) con todo lo medido."""
     esperado = {(d, c["id"]): c["esperado"]["estado"] for d in DATASETS for c in ev.cargar_casos(d)}
     llamadas: dict[str, list[dict]] = {}
     for config_id, _, _ in CONFIGS:
         for dataset in DATASETS:
-            for ronda in range(1, 100):
+            for ronda in range(1, max_rondas + 1):
                 f = archivo(config_id, dataset, ronda)
                 if not f.exists():
                     break
@@ -248,39 +248,21 @@ def decidir(res: dict[str, dict], dif: dict[str, dict]) -> dict:
     mejor = max(res[c]["pedido_exacto"] for c in pasan)
     equivalentes = [c for c in pasan if res[c]["pedido_exacto"] >= mejor - BANDA_EQUIVALENCIA]
     pasos.append(
-        f"2. Equivalencia: mejor pedido_exacto = {mejor:.3f}; equivalentes (≤ 2.0 puntos) = {equivalentes}"
+        f"2. Equivalencia: mejor pedido_exacto = {mejor:.3f}; "
+        f"equivalentes a la mejor (≤ 2.0 puntos) = {equivalentes}"
     )
-    if BASE in equivalentes:
-        adoptables = []
-        for c in equivalentes:
-            if c == BASE:
-                continue
-            ahorro = 1 - res[c]["costo_por_solicitud_usd"] / res[BASE]["costo_por_solicitud_usd"]
-            mejora_real = dif[c]["ic95"][0] > 0
-            if ahorro >= AHORRO_MINIMO or mejora_real:
-                adoptables.append((c, ahorro, mejora_real))
+
+    def mas_barata(candidatas: list[str]) -> str:
+        barato = min(res[c]["costo_por_solicitud_usd"] for c in candidatas)
+        cercanas = [c for c in candidatas if res[c]["costo_por_solicitud_usd"] <= barato * 1.2]
+        return min(
+            cercanas, key=lambda c: res[c]["latencia_p95_s"]
+        )  # a ≤ 20 % de costo, la más rápida
+
+    if BASE not in pasan:
+        ganador = mas_barata(equivalentes)
         pasos.append(
-            "3-4. La base está entre las equivalentes: un reemplazo exige ahorrar ≥ 20 % del costo o "
-            "mejorar con IC 95 % que excluya 0. Cumplen: "
-            + (
-                str([(c, f"ahorro {a:.0%}", f"mejora real {m}") for c, a, m in adoptables])
-                or "ninguna"
-            )
-        )
-        if not adoptables:
-            return {
-                "ganador": BASE,
-                "pasos": pasos,
-                "puertas": puertas,
-                "equivalentes": equivalentes,
-            }
-        barato = min(res[c]["costo_por_solicitud_usd"] for c, _, _ in adoptables)
-        cercanas = [
-            c for c, _, _ in adoptables if res[c]["costo_por_solicitud_usd"] <= barato * 1.2
-        ]
-        ganador = min(cercanas, key=lambda c: res[c]["latencia_p95_s"])
-        pasos.append(
-            f"   Entre las adoptables, la más barata (o, a ≤ 20 % de ella, la de menor p95): {ganador}"
+            f"3. La base no pasa las puertas: gana la más barata de las equivalentes: {ganador}"
         )
         return {
             "ganador": ganador,
@@ -288,17 +270,37 @@ def decidir(res: dict[str, dict], dif: dict[str, dict]) -> dict:
             "puertas": puertas,
             "equivalentes": equivalentes,
         }
-    barato = min(res[c]["costo_por_solicitud_usd"] for c in equivalentes)
-    cercanas = [c for c in equivalentes if res[c]["costo_por_solicitud_usd"] <= barato * 1.2]
-    ganador = min(cercanas, key=lambda c: res[c]["latencia_p95_s"])
+
+    # 4. No se cambia la base por poco: un reemplazo exige (a) ahorrar >= 20 % sin ser peor que la base
+    # por más de la banda, o (b) mejorar con un IC 95 % que excluya 0.
+    adoptables, detalle = [], []
+    for c in equivalentes:
+        if c == BASE:
+            continue
+        ahorro = 1 - res[c]["costo_por_solicitud_usd"] / res[BASE]["costo_por_solicitud_usd"]
+        no_peor = res[c]["pedido_exacto"] >= res[BASE]["pedido_exacto"] - BANDA_EQUIVALENCIA
+        a = ahorro >= AHORRO_MINIMO and no_peor
+        b = dif[c]["ic95"][0] > 0
+        detalle.append((c, f"ahorro {ahorro:.0%}", f"(a) {a}", f"(b) mejora real {b}"))
+        if a or b:
+            adoptables.append(c)
     pasos.append(
-        f"3. La base NO es equivalente a la mejor: gana la más barata entre las equivalentes (desempate por p95): {ganador}"
+        "3-4. La base pasa las puertas; un reemplazo equivalente a la mejor exige ahorrar ≥ 20 % del "
+        f"costo sin ser peor que la base por más de 2 puntos (a), o mejorar con IC 95 % que excluya 0 (b). "
+        f"Evaluadas: {detalle or 'ninguna'}. Adoptables: {adoptables or 'ninguna'}"
+    )
+    if not adoptables:
+        return {"ganador": BASE, "pasos": pasos, "puertas": puertas, "equivalentes": equivalentes}
+    ganador = mas_barata(adoptables)
+    pasos.append(
+        f"   Entre las adoptables, la más barata (a ≤ 20 % de ella, la de menor p95): {ganador}"
     )
     return {"ganador": ganador, "pasos": pasos, "puertas": puertas, "equivalentes": equivalentes}
 
 
-def analizar() -> None:
-    llamadas = cargar_llamadas()
+def analizar(max_rondas: int = 99) -> None:
+    sufijo = "" if max_rondas == 99 else f"_{max_rondas}rondas"
+    llamadas = cargar_llamadas(max_rondas)
     if BASE not in llamadas:
         raise SystemExit("No hay corridas de la base en evidencia/corridas/")
     res = {c: resumir(f) for c, f in llamadas.items()}
@@ -317,10 +319,10 @@ def analizar() -> None:
         "diferencia_vs_base": dif,
         "decision": decision,
     }
-    (EVIDENCIA / "resultados.json").write_text(
+    (EVIDENCIA / f"resultados{sufijo}.json").write_text(
         json.dumps(salida, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    (EVIDENCIA / "resumen.md").write_text(informe(salida), encoding="utf-8")
+    (EVIDENCIA / f"resumen{sufijo}.md").write_text(informe(salida), encoding="utf-8")
     print(informe(salida))
 
 
@@ -383,11 +385,12 @@ def main() -> int:
     ap.add_argument("--solo", nargs="*", default=None, help="solo estas configuraciones (humo)")
     ap.add_argument("--ids", nargs="*", default=None, help="solo estos casos (humo)")
     ap.add_argument("--solo-analisis", action="store_true")
+    ap.add_argument("--rondas", type=int, default=99, help="analizar solo las primeras N rondas")
     args = ap.parse_args()
     if not args.solo_analisis:
         ejecutar(args)
     if not args.ids:
-        analizar()
+        analizar(args.rondas)
     return 0
 
 

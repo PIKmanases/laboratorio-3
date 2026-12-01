@@ -243,13 +243,17 @@ class Extractor:
         datos: Datos,
         *,
         modelo: str | None = None,
-        metodo: str = "function_calling",
+        metodo: str | None = None,
         version_prompt: str = PROMPT_VERSION,
         max_intentos: int = 3,
         llm: BaseChatModel | None = None,
     ) -> Extractor:
-        """Construye cliente, prompt y cadena. Pasa `llm` para inyectar un modelo (pruebas)."""
+        """Construye cliente, prompt y cadena. Pasa `llm` para inyectar un modelo (pruebas).
+
+        `metodo` (salida estructurada): el argumento, o `LLM_METODO_SALIDA` de `.env`, o
+        `function_calling`. Se lee DESPUÉS de crear el cliente, que es quien carga `.env`."""
         llm = llm or crear_llm(modelo)
+        metodo = metodo or os.environ.get("LLM_METODO_SALIDA") or "function_calling"
         prompt = construir_prompt(datos.productos, datos.sinonimos, version_prompt)
         return cls(
             construir_cadena(llm, prompt, metodo),

@@ -540,3 +540,21 @@ def test_extraccion_a_mano_es_valida_trazable_y_produce_el_pedido_esperado(caso,
     assert sorted(obtenido["motivos_revision"]) == sorted(esperado["motivos_revision"])
     clave = lambda p: (p["motivo"], p["texto"])  # noqa: E731
     assert sorted(obtenido["pendientes"], key=clave) == sorted(esperado["pendientes"], key=clave)
+
+
+def test_el_metodo_de_salida_estructurada_sale_del_argumento_del_entorno_o_el_valor_por_omision(
+    datos, monkeypatch
+):
+    vistos = []
+
+    class LLMFalso:
+        def with_structured_output(self, esquema, method):
+            vistos.append(method)
+            return RunnableLambda(lambda _: BUENA)
+
+    monkeypatch.delenv("LLM_METODO_SALIDA", raising=False)
+    Extractor.crear(datos, llm=LLMFalso())
+    monkeypatch.setenv("LLM_METODO_SALIDA", "json_schema")
+    Extractor.crear(datos, llm=LLMFalso())
+    Extractor.crear(datos, llm=LLMFalso(), metodo="json_mode")  # el argumento manda
+    assert vistos == ["function_calling", "json_schema", "json_mode"]

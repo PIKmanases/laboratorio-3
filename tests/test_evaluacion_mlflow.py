@@ -83,9 +83,10 @@ def test_se_puede_evaluar_un_subconjunto_por_id():
     ]
 
 
-def test_el_conjunto_reserva_aun_no_existe_y_el_error_es_claro():
-    with pytest.raises(FileNotFoundError, match="reserva"):
-        ev.cargar_casos("reserva")
+def test_el_conjunto_reserva_existe_y_un_archivo_inexistente_da_un_error_claro(tmp_path):
+    assert len(ev.cargar_dataset("reserva")) >= 40
+    with pytest.raises(FileNotFoundError, match="No existe"):
+        ev.cargar_casos(tmp_path / "no_existe.jsonl")
 
 
 def test_el_hash_del_conjunto_cambia_si_el_archivo_cambia(tmp_path):

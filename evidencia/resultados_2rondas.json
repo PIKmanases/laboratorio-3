@@ -1,0 +1,264 @@
+{
+  "generado": "2026-12-01T10:46:58",
+  "criterio": "evidencia/criterio_decision.md",
+  "configuraciones": {
+    "ling-fc": {
+      "modelo": "inclusionai/ling-3.0-flash",
+      "metodo": "function_calling"
+    },
+    "deepseek-fc": {
+      "modelo": "deepseek/deepseek-v4.1-flash-1017",
+      "metodo": "function_calling"
+    },
+    "nemo-fc": {
+      "modelo": "mistralai/mistral-nemo",
+      "metodo": "function_calling"
+    },
+    "glm-fc": {
+      "modelo": "z-ai/glm-5.3-flash",
+      "metodo": "function_calling"
+    },
+    "haiku-fc": {
+      "modelo": "anthropic/claude-haiku-5.5",
+      "metodo": "function_calling"
+    },
+    "ling-json": {
+      "modelo": "inclusionai/ling-3.0-flash",
+      "metodo": "json_schema"
+    }
+  },
+  "precios": {
+    "inclusionai/ling-3.0-flash": {
+      "usd_por_millon_entrada": 0.020999999999999998,
+      "usd_por_millon_salida": 0.063
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "usd_por_millon_entrada": 0.02,
+      "usd_por_millon_salida": 0.19999999999999998
+    },
+    "mistralai/mistral-nemo": {
+      "usd_por_millon_entrada": 0.029,
+      "usd_por_millon_salida": 0.03
+    },
+    "z-ai/glm-5.3-flash": {
+      "usd_por_millon_entrada": 0.0356,
+      "usd_por_millon_salida": 0.08149999999999999
+    },
+    "anthropic/claude-haiku-5.5": {
+      "usd_por_millon_entrada": 0.09999999999999999,
+      "usd_por_millon_salida": 0.5
+    }
+  },
+  "resultados": {
+    "ling-fc": {
+      "llamadas": 304,
+      "pedido_exacto": 0.9736842105263158,
+      "pedido_exacto_por_ronda": [
+        0.9736842105263158,
+        0.9736842105263158
+      ],
+      "pedido_exacto_desv_rondas": 0.0,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.9880952380952381,
+        "propios": 0.9558823529411765
+      },
+      "extraccion_valida": 1,
+      "sin_datos_inventados": 1,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 5.3795,
+      "latencia_p95_s": 15.307999999999993,
+      "latencia_llm_p50_s": 5.214499999999999,
+      "latencia_llm_p95_s": 15.066549999999994,
+      "tokens_promedio": 6488.351973684211,
+      "costo_por_solicitud_usd": 0.00016606128289473683,
+      "costo_por_1000_usd": 0.16606128289473684,
+      "costo_por_pedido_correcto_usd": 0.00017054942567567568
+    },
+    "deepseek-fc": {
+      "llamadas": 304,
+      "pedido_exacto": 0.9967105263157895,
+      "pedido_exacto_por_ronda": [
+        1,
+        0.993421052631579
+      ],
+      "pedido_exacto_desv_rondas": 0.004652018297279893,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.9940476190476191,
+        "propios": 1
+      },
+      "extraccion_valida": 1,
+      "sin_datos_inventados": 1,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 3.5285,
+      "latencia_p95_s": 8.227949999999998,
+      "latencia_llm_p50_s": 3.0970000000000004,
+      "latencia_llm_p95_s": 7.318849999999996,
+      "tokens_promedio": 7015.796052631579,
+      "costo_por_solicitud_usd": 0.00019345973684210525,
+      "costo_por_1000_usd": 0.19345973684210527,
+      "costo_por_pedido_correcto_usd": 0.00019409821782178217
+    },
+    "nemo-fc": {
+      "llamadas": 304,
+      "pedido_exacto": 0.7828947368421053,
+      "pedido_exacto_por_ronda": [
+        0.7631578947368421,
+        0.8026315789473685
+      ],
+      "pedido_exacto_desv_rondas": 0.027912109783679515,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.75,
+        "propios": 0.8235294117647058
+      },
+      "extraccion_valida": 0.944078947368421,
+      "sin_datos_inventados": 0.9671052631578947,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 5.3985,
+      "latencia_p95_s": 14.587699999999995,
+      "latencia_llm_p50_s": 5.282,
+      "latencia_llm_p95_s": 14.544049999999995,
+      "tokens_promedio": 6408.398026315789,
+      "costo_por_solicitud_usd": 0.0001860297697368421,
+      "costo_por_1000_usd": 0.1860297697368421,
+      "costo_por_pedido_correcto_usd": 0.00023761785714285715
+    },
+    "glm-fc": {
+      "llamadas": 304,
+      "pedido_exacto": 0.9638157894736842,
+      "pedido_exacto_por_ronda": [
+        0.9605263157894737,
+        0.9671052631578947
+      ],
+      "pedido_exacto_desv_rondas": 0.004652018297279893,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.9583333333333334,
+        "propios": 0.9705882352941176
+      },
+      "extraccion_valida": 1,
+      "sin_datos_inventados": 0.993421052631579,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 3.2865,
+      "latencia_p95_s": 8.563799999999999,
+      "latencia_llm_p50_s": 2.9035,
+      "latencia_llm_p95_s": 8.126399999999991,
+      "tokens_promedio": 7328.601973684211,
+      "costo_por_solicitud_usd": 0.0002826407894736842,
+      "costo_por_1000_usd": 0.2826407894736842,
+      "costo_por_pedido_correcto_usd": 0.0002932518771331058
+    },
+    "haiku-fc": {
+      "llamadas": 304,
+      "pedido_exacto": 0.9506578947368421,
+      "pedido_exacto_por_ronda": [
+        0.9539473684210527,
+        0.9473684210526315
+      ],
+      "pedido_exacto_desv_rondas": 0.004652018297279971,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.9642857142857143,
+        "propios": 0.9338235294117647
+      },
+      "extraccion_valida": 1,
+      "sin_datos_inventados": 0.9967105263157895,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 3.2165,
+      "latencia_p95_s": 6.450449999999999,
+      "latencia_llm_p50_s": 2.743,
+      "latencia_llm_p95_s": 5.538199999999998,
+      "tokens_promedio": 8446.930921052632,
+      "costo_por_solicitud_usd": 0.0009407259868421052,
+      "costo_por_1000_usd": 0.9407259868421052,
+      "costo_por_pedido_correcto_usd": 0.0009895525951557093
+    },
+    "ling-json": {
+      "llamadas": 304,
+      "pedido_exacto": 0.9802631578947368,
+      "pedido_exacto_por_ronda": [
+        0.9868421052631579,
+        0.9736842105263158
+      ],
+      "pedido_exacto_desv_rondas": 0.009304036594559787,
+      "pedido_exacto_por_conjunto": {
+        "dev": 0.9702380952380952,
+        "propios": 0.9926470588235294
+      },
+      "extraccion_valida": 1,
+      "sin_datos_inventados": 1,
+      "confirmacion_erronea": 0,
+      "latencia_p50_s": 4.9085,
+      "latencia_p95_s": 18.50684999999999,
+      "latencia_llm_p50_s": 4.763,
+      "latencia_llm_p95_s": 18.38604999999999,
+      "tokens_promedio": 4831.611842105263,
+      "costo_por_solicitud_usd": 0.0001308635855263158,
+      "costo_por_1000_usd": 0.1308635855263158,
+      "costo_por_pedido_correcto_usd": 0.00013349842281879196
+    }
+  },
+  "diferencia_vs_base": {
+    "deepseek-fc": {
+      "diferencia": 0.023026315789473683,
+      "ic95": [
+        0.0,
+        0.049342105263157895
+      ],
+      "casos": 152
+    },
+    "nemo-fc": {
+      "diferencia": -0.19078947368421054,
+      "ic95": [
+        -0.25,
+        -0.13486842105263158
+      ],
+      "casos": 152
+    },
+    "glm-fc": {
+      "diferencia": -0.009868421052631578,
+      "ic95": [
+        -0.03618421052631579,
+        0.019736842105263157
+      ],
+      "casos": 152
+    },
+    "haiku-fc": {
+      "diferencia": -0.023026315789473683,
+      "ic95": [
+        -0.05921052631578947,
+        0.013157894736842105
+      ],
+      "casos": 152
+    },
+    "ling-json": {
+      "diferencia": 0.006578947368421052,
+      "ic95": [
+        -0.01644736842105263,
+        0.03289473684210526
+      ],
+      "casos": 152
+    }
+  },
+  "decision": {
+    "ganador": "ling-json",
+    "pasos": [
+      "1. Puertas: pasan ['ling-fc', 'deepseek-fc', 'glm-fc', 'haiku-fc', 'ling-json']; no pasan {'nemo-fc': ['extraccion_valida 0.944 < 0.99', 'sin_datos_inventados 0.967 < 0.97']}",
+      "2. Equivalencia: mejor pedido_exacto = 0.997; equivalentes a la mejor (≤ 2.0 puntos) = ['deepseek-fc', 'ling-json']",
+      "3-4. La base pasa las puertas; un reemplazo equivalente a la mejor exige ahorrar ≥ 20 % del costo sin ser peor que la base por más de 2 puntos (a), o mejorar con IC 95 % que excluya 0 (b). Evaluadas: [('deepseek-fc', 'ahorro -16%', '(a) False', '(b) mejora real False'), ('ling-json', 'ahorro 21%', '(a) True', '(b) mejora real False')]. Adoptables: ['ling-json']",
+      "   Entre las adoptables, la más barata (a ≤ 20 % de ella, la de menor p95): ling-json"
+    ],
+    "puertas": {
+      "ling-fc": [],
+      "deepseek-fc": [],
+      "nemo-fc": [
+        "extraccion_valida 0.944 < 0.99",
+        "sin_datos_inventados 0.967 < 0.97"
+      ],
+      "glm-fc": [],
+      "haiku-fc": [],
+      "ling-json": []
+    },
+    "equivalentes": [
+      "deepseek-fc",
+      "ling-json"
+    ]
+  }
+}
