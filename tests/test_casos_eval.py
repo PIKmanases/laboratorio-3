@@ -1,8 +1,10 @@
 """Validación automática de los conjuntos de casos (dev y propios).
 
-Dos conjuntos separados a propósito:
+Tres conjuntos separados a propósito:
   * `ejemplos/mensajes_dev.jsonl` (ids D...): para iterar el prompt.
   * `eval/casos_propios.jsonl`    (ids E...): escritos aparte; NO se usan para ajustar nada.
+  * `eval/casos_reserva.jsonl`    (ids R...): reserva; se corre UNA sola vez, con la configuración
+    ya elegida. Estas pruebas solo validan el archivo, no ejecutan el sistema sobre él.
 
 Estas pruebas no miden el sistema: comprueban que los ARCHIVOS estén bien formados y que el
 esperado sea coherente con el esquema, con los parquets y con las políticas. Para el aritmético se
@@ -10,8 +12,9 @@ comparan dos implementaciones independientes (el generador `scripts/construir_ca
 las reglas de `reglas.py`); si discrepan, una de las dos está mal.
 """
 
-import importlib.util
+import importlib
 import json
+import sys
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -32,7 +35,9 @@ RAIZ = Path(__file__).resolve().parents[1]
 CONJUNTOS = {
     "dev": RAIZ / "ejemplos" / "mensajes_dev.jsonl",
     "propios": RAIZ / "eval" / "casos_propios.jsonl",
+    "reserva": RAIZ / "eval" / "casos_reserva.jsonl",
 }
+PREFIJO = {"dev": "D", "propios": "E", "reserva": "R"}
 
 
 def leer(ruta: Path) -> list[dict]:
@@ -211,18 +216,22 @@ def test_los_agotados_sin_sustituto_realmente_no_tienen_alternativa(conjunto, ca
 
 def test_los_conjuntos_no_comparten_ids_ni_mensajes():
     ids = {n: {c["id"] for c in cs} for n, cs in CASOS.items()}
-    assert not ids["dev"] & ids["propios"]
-    assert all(i.startswith("D") for i in ids["dev"])
-    assert all(i.startswith("E") for i in ids["propios"])
+    for nombre, conjunto in ids.items():
+        assert all(i.startswith(PREFIJO[nombre]) for i in conjunto), nombre
     texto = {n: {" ".join(c["entrada"]["mensajes"]).lower() for c in cs} for n, cs in CASOS.items()}
-    assert not texto["dev"] & texto["propios"], "un caso propio repite un mensaje del dev set"
+    nombres = list(CASOS)
+    for i, a in enumerate(nombres):
+        for b in nombres[i + 1 :]:
+            assert not ids[a] & ids[b], f"ids repetidos entre {a} y {b}"
+            assert not texto[a] & texto[b], f"un mensaje de {b} repite uno de {a}"
 
 
-def test_ningun_mensaje_propio_esta_en_los_ejemplos_del_prompt():
+@pytest.mark.parametrize("conjunto", ["propios", "reserva"])
+def test_ningun_mensaje_de_evaluacion_esta_en_los_ejemplos_del_prompt(conjunto):
     """Si un caso de evaluación estuviera en el prompt, el modelo lo habría 'visto': trampa."""
     del_prompt = {m.lower() for e in cargar_ejemplos() for m in e["mensajes"]}
-    propios = {m.lower() for c in PROPIOS for m in c["entrada"]["mensajes"]}
-    assert not del_prompt & propios
+    mensajes = {m.lower() for c in CASOS[conjunto] for m in c["entrada"]["mensajes"]}
+    assert not del_prompt & mensajes
 
 
 # --------------------------------------------------------------------------- cobertura
@@ -270,10 +279,26 @@ def test_hay_casos_de_lo_de_siempre_con_un_cancelado_al_final(datos):
 # --------------------------------------------------------------------------- reproducibilidad
 
 
-def test_el_archivo_propio_coincide_con_lo_que_genera_el_script(datos):
-    spec = importlib.util.spec_from_file_location(
-        "construir_casos_propios", RAIZ / "scripts" / "construir_casos_propios.py"
-    )
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    assert CONJUNTOS["propios"].read_text(encoding="utf-8") == modulo.serializar(modulo.construir())
+@pytest.mark.parametrize(
+    ("conjunto", "script"),
+    [("propios", "construir_casos_propios"), ("reserva", "construir_casos_reserva")],
+)
+def test_el_archivo_coincide_con_lo_que_genera_su_script(conjunto, script, datos):
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    try:
+        modulo = importlib.import_module(script)
+        generado = importlib.import_module("construir_casos_propios").serializar(modulo.construir())
+    finally:
+        sys.path.remove(str(RAIZ / "scripts"))
+    assert CONJUNTOS[conjunto].read_text(encoding="utf-8") == generado
+
+
+def test_la_reserva_cubre_las_secciones_de_la_politica_sin_ser_un_calco(datos):
+    reserva = CASOS["reserva"]
+    assert len(reserva) >= 40
+    estados = {c["esperado"]["estado"] for c in reserva}
+    assert estados == {e.value for e in Estado}
+    motivos = {m for c in reserva for m in c["esperado"]["motivos_revision"]}
+    assert motivos == {m.value for m in MotivoRevision} - {"sin_historial", "extraccion_fallida"}
+    clientes = {c["entrada"]["cliente_id"] for c in reserva}
+    assert len(clientes) >= 20

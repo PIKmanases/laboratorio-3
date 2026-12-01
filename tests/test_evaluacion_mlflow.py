@@ -142,9 +142,12 @@ def test_la_configuracion_se_valida_y_se_puede_registrar():
         "prompt": "v2",
         "arquitectura": "extraccion_reglas",
         "max_intentos": 3,
+        "metodo": "function_calling",
     }
     with pytest.raises(ValueError, match="arquitectura"):
         ev.ConfigEval(modelo="a/b", arquitectura="otra")
+    with pytest.raises(ValueError, match="método"):
+        ev.ConfigEval(modelo="a/b", metodo="telepatia")
 
 
 # --------------------------------------------------------------------------- 3. scorers

@@ -36,6 +36,7 @@ DATASETS = {
     "propios": RAIZ / "eval" / "casos_propios.jsonl",  # solo para medir
     "reserva": RAIZ / "eval" / "casos_reserva.jsonl",  # reservado: no se mira hasta el final
 }
+METODOS = ("function_calling", "json_schema", "json_mode")  # salida estructurada
 ARQUITECTURAS = ("extraccion_reglas",)  # LLM interpreta + reglas deterministas calculan
 MODELO_JUEZ_POR_OMISION = "LLM_MODEL_MAYOR"  # variable de .env con el id de OpenRouter
 
@@ -102,10 +103,13 @@ class ConfigEval:
     prompt: str = "v1"
     arquitectura: str = "extraccion_reglas"
     max_intentos: int = 3
+    metodo: str = "function_calling"  # cómo se fuerza la salida estructurada: ver Extractor
 
     def __post_init__(self):
         if self.arquitectura not in ARQUITECTURAS:
             raise ValueError(f"arquitectura desconocida: {self.arquitectura} ({ARQUITECTURAS})")
+        if self.metodo not in METODOS:
+            raise ValueError(f"método desconocido: {self.metodo} ({METODOS})")
 
     def a_dict(self) -> dict:
         return asdict(self)
@@ -140,6 +144,7 @@ def construir_predict_fn(config: ConfigEval, deps=None) -> Callable[..., dict]:
         extractor = Extractor.crear(
             datos,
             modelo=config.modelo,
+            metodo=config.metodo,
             version_prompt=config.prompt,
             max_intentos=config.max_intentos,
         )
@@ -361,6 +366,12 @@ def latencia_s(trace) -> float:
     return float(_de_la_traza(trace, "latencia_total_s") or 0.0)
 
 
+@scorer
+def latencia_llm_s(trace) -> float:
+    """Parte de la latencia que es la llamada al LLM (etapa `extraer`, con sus reintentos)."""
+    return float(_de_la_traza(trace, "latencia_extraer_s") or 0.0)
+
+
 SCORERS_DE_CODIGO = [
     sin_error,
     estado_correcto,
@@ -379,6 +390,7 @@ SCORERS_DE_CODIGO = [
     tokens_total,
     costo_usd,
     latencia_s,
+    latencia_llm_s,
 ]
 
 
