@@ -74,3 +74,14 @@ del sistema, y no se usa para decidir. **Se corre UNA sola vez, con la configura
 decidir.** Su resultado se reporta tal cual y no cambia la decisión. Alarma: si queda más de 5 puntos
 por debajo del resultado combinado de dev+propios, se documenta como optimismo/sobreajuste de la
 selección.
+
+---
+
+## Enmienda 1 (1 dic 2026, tras la prueba de humo y ANTES de medir calidad)
+
+La prueba de humo (`humo.md`) mostró que `google/gemini-2.5-flash-lite` responde HTTP 400 a toda solicitud
+con nuestro esquema, con `function_calling` y con `json_schema`. Es un fallo de compatibilidad, no de
+calidad, y no se medió ningún resultado. Se sustituye por `anthropic/claude-haiku-5.5` (entrada 0.100 /
+salida 0.500 USD por millón; cumple ≤ 0.50) en el mismo lugar: representar el extremo caro del
+presupuesto. El resto del criterio no cambia. Configuraciones finales: `ling-fc` (base), `deepseek-fc`,
+`nemo-fc`, `glm-fc`, `haiku-fc` y `ling-json`.
