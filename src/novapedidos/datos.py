@@ -67,4 +67,14 @@ def cargar_datos(directorio: Path = DIR_DATOS) -> Datos:
         )
         for f in leer("historial_pedidos")
     )
-    return Datos(productos=productos, clientes=clientes, escala=escala, historial=historial)
+    alias: dict[str, list[str]] = {}
+    for f in leer("sinonimos"):
+        alias.setdefault(f["sku"], []).append(f["alias"])
+    sinonimos = {sku: tuple(v) for sku, v in alias.items()}
+    return Datos(
+        productos=productos,
+        clientes=clientes,
+        escala=escala,
+        historial=historial,
+        sinonimos=sinonimos,
+    )
