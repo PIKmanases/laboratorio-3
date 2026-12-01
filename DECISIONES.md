@@ -218,3 +218,106 @@ el esperado independiente en los 152 casos, ver `tests/test_casos_eval.py`):
 
 El dev set sobreestimaba (98.8 %): el conjunto propio, más duro y no usado para iterar, baja a 95.6 %.
 Con solo 68 casos y una corrida, la diferencia de ~3 puntos son 2-3 casos: es una señal, no una medida fina.
+
+## Evaluación con MLflow (`eval/evaluar.py`, `evaluacion_mlflow.py`)
+
+**CI roto en el PR anterior.** Los parquets sí están en el repositorio y no son grandes (44 KB en total,
+datos sintéticos): CI los lee bien. El fallo era `if p.sustituto_sku` en `construir_casos_propios.py`: con
+pandas 3 (CI) un valor ausente llega como `NaN`, que en Python es verdadero, y el script hacía
+`PRODUCTOS.loc[nan]` -> `KeyError`; con pandas 2 (local) llegaba `None` y pasaba. Se reprodujo simulando
+`NaN` y se corrigió con `pd.notna`. No hizo falta cambiar el workflow. El cargador de producción
+(`datos.py`) ya normaliza los ausentes a `None`.
+
+- **Datos** (`a_formato_mlflow`): cada caso -> `inputs` {cliente_id, fecha_hora, mensaje, mensajes, caso_id,
+  tipo} y `expectations` = el esperado completo. `mensaje` es el texto unido (para leer y para el juez);
+  `mensajes` conserva la lista que recibe el pipeline (varios mensajes cuentan distinto que uno).
+  MLflow rechaza valores `None` en `expectations`: `fecha_entrega: null` se omite y "ausente" significa
+  `null` en los scorers. `caso_id` y `tipo` viajan en `inputs` porque MLflow no admite otras columnas.
+- **`predict_fn`**: llama al pipeline directamente (`interpretar_con_metadatos`), no a la API HTTP; recibe
+  `ConfigEval(modelo, prompt, arquitectura)`; devuelve la respuesta como `dict`; si el pipeline lanza una
+  excepción la captura y devuelve `estado="error"` con el texto del error, para que cuente como fallo del
+  caso en vez de tumbar la corrida. `arquitectura` solo tiene hoy un valor (`extraccion_reglas`: el LLM
+  interpreta y las reglas calculan); queda como parámetro para comparar otras más adelante.
+- **Scorers de código** (`@scorer`): `sin_error`, `estado_correcto`, `total_correcto`, `lineas_correctas`,
+  `fecha_correcta`, `sustituciones_correctas`, `pendientes_correctos`, `motivos_correctos`,
+  `exactitud_de_producto` (Jaccard de skus), `exactitud_de_cantidad`, `escalamiento_correcto`,
+  `sin_datos_inventados`, `pedido_exacto` (todo a la vez, sin el mensaje) y, leyendo la TRAZA (tags y
+  metadata que ya escribe el pipeline), `extraccion_valida`, `tokens_total`, `costo_usd`, `latencia_s`.
+  Cada uno devuelve un `Feedback` con la razón ("obtuvo X, esperaba Y") para poder leerlo en la UI.
+  La comparación es una función pura (`comparar`) con pruebas sin MLflow. Una prueba encontró un error en
+  `datos_inventados` (justificaba un sku por la sustitución OBTENIDA, no por la esperada).
+- **Juez LLM solo para `mensaje_cliente`** (lo único sin respuesta exacta), con `Guidelines` de MLflow:
+  cuatro criterios separados (`juez_tono`, `juez_sin_promesas`, `juez_montos_fieles`, `juez_asesor`) para
+  saber QUÉ falla. **Modelo del juez: `deepseek/deepseek-v4.1-flash-1017`** (`LLM_MODEL_MAYOR`), distinto
+  del que se evalúa (`inclusionai/ling-3.0-flash`) para que un modelo no califique su propio estilo, con
+  `temperature=0`. Cómo apuntarlo a OpenRouter (revisado en el código de MLflow 3.18): `model` acepta
+  `<proveedor>:/<modelo>` y `openrouter` es un proveedor nativo de su gateway, que lee `OPENROUTER_API_KEY`
+  del entorno: se escribe `openrouter:/deepseek/deepseek-v4.1-flash-1017`, sin LiteLLM ni `base_url`.
+  El juez recibe la respuesta completa (el pedido es la verdad de referencia) más `nombres_de_producto`
+  (sku -> nombre), porque la respuesta solo trae skus y el mensaje habla de nombres.
+- **Validación del juez** (`eval/validar_juez.py`, `eval/casos_juez.jsonl`, 31 mensajes y 113 pares
+  mensaje-criterio etiquetados a mano; mide aciertos, FALSOS APROBADOS —el error peligroso— y falsos
+  rechazos, y la consistencia entre dos repeticiones). Tres iteraciones, en orden:
+
+  | Versión de las guías | Exactitud | Falsos aprobados | Falsos rechazos |
+  |---|---|---|---|
+  | 1. criterios mezclados | 0.790 (147/186) | 0 | 39 |
+  | 2. + "califica solo este criterio" + nombres de producto | 0.978 (182/186) | 0 | 4 |
+  | 3. + permite nombres de pendientes y citas del cliente (tras verlo fallar en una evaluación real) | **0.973 (220/226)** | **3** | 3 |
+
+  La v1 reprobaba por defectos AJENOS al criterio (un total mal hacía fallar el tono) y por no ver nombres.
+  La v3 salió de una corrida real: el juez reprobaba mensajes correctos con varios pendientes. Cuidado: las
+  guías se ajustaron mirando este mismo conjunto de validación, así que 0.973 es optimista. Los 3 falsos
+  aprobados son de `juez_montos_fieles` en mensajes que prometen un producto agotado o ambiguo, y esos
+  mismos mensajes SÍ los reprueba `juez_sin_promesas` (1.00): los criterios se cubren entre sí. Ruido del
+  juez: 2 de 113 pares cambian entre repeticiones; en la evaluación real hubo veredictos que contradicen
+  su propia explicación (p. ej. D069 y D035 en una corrida de dev). Con `Guidelines`, "no más de 10 líneas"
+  penaliza pedidos largos aunque estén bien (D044: 11 líneas); es una guía, no un defecto del sistema.
+- **Reproducibilidad**: cada repetición es una corrida de MLflow con parámetros: conjunto, archivo y hash,
+  casos, modelo, versión y hash del prompt, arquitectura, temperatura, juez, `MENSAJE_LLM`, commit (con
+  `+cambios` si el árbol está sucio), versión de MLflow y repeticiones. `evaluar.py` usa el servidor de
+  `MLFLOW_TRACKING_URI` si responde y, si no, un sqlite local en `eval/.mlflow/` (ignorado por git). Los
+  resúmenes quedan en `eval/resultados/`. Límite: el LLM no es determinista aunque la temperatura sea 0.
+- **Conjunto `reserva`**: `--dataset reserva` está soportado pero `eval/casos_reserva.jsonl` no existe: es
+  para la evaluación final, se escribirá aparte y no se mirará hasta entonces. Hoy da un error claro.
+
+### Variabilidad (3 corridas idénticas por conjunto; `ling-3.0-flash`, prompt `v1`)
+
+| Métrica | dev (84) media ± desv. | propios (68) media ± desv. |
+|---|---|---|
+| `pedido_exacto` | 0.980 ± 0.007 (0.976–0.988) | 0.936 ± 0.017 (0.926–0.956) |
+| `estado_correcto` | 0.992 ± 0.007 | 0.951 ± 0.017 |
+| `lineas_correctas` | 1.000 ± 0.000 | 0.941 ± 0.015 |
+| `total_correcto` | 1.000 ± 0.000 | 0.941 ± 0.015 |
+| Tokens por solicitud | 6 607 | 6 392 |
+| Costo por solicitud (USD) | 0.000173 | 0.000160 |
+| Latencia media | 7.3 ± 0.4 s | 5.9 ± 0.3 s |
+
+La desviación entre corridas idénticas es de **0.7 a 1.7 puntos** en `pedido_exacto` (1–2 casos de 68-84).
+Regla práctica: una mejora de menos de ~2-3 puntos entre dos prompts o modelos NO se distingue del ruido
+con estos conjuntos; hay que repetir y mirar casos, no promedios. Casos inestables (cambian de resultado
+entre corridas): D045 (2 de 3 fallan) y, en propios, E019, E020, E025, E056 y E059. Fallan siempre: D064,
+E042 y E055. Los jueces de código son estables; los de LLM, casi (0.99–1.00).
+
+### Análisis de errores (leyendo la traza de cada caso, ANTES de cambiar nada)
+
+La lógica determinista ya está probada, así que cada caso fallido se clasificó mirando el span `extraer`
+(lo que extrajo el LLM) contra el esperado (`eval/analizar_errores.py`; informes completos en
+`eval/resultados/analisis_errores_*.md`). 9 casos distintos fallan en algún momento (de 152):
+
+| Causa | Casos | Evidencia en la traza |
+|---|---|---|
+| **Resolución: pregunta de más ("falso ambiguo")** | E019, E020, E025, E042, E056, E059 | El LLM propuso UN candidato correcto (`candidatos=['A02']`, `['L04']`, `['B02']`...) pero el texto `producto` que normalizó perdió lo que distingue ("quintal", "de 4", "litro y medio", "600"), y el paso 2 de `resolucion.resolver` (coincidencia difusa) devuelve `Ambiguo` ANTES de consultar los candidatos del LLM. |
+| **LLM: no propuso candidatos** | D064 ("cocas") | `candidatos=[]` -> `producto_no_existe` en vez de `producto_ambiguo` (kola B01-B03). El prompt no dice que "coca" es kola; con presentación el LLM sí propone el candidato (E042: ahí falla la resolución). |
+| **LLM: omitió una mención** | D045 ("recargas de q50"), intermitente | El LLM no extrajo la operación del producto que no se vende: el pedido sale `confirmado` sin avisar. El caso más delicado (viola "nunca ignorar en silencio"), aunque hoy solo ocurre 2 de 3 veces en 1 de 152 casos. |
+| **LLM: producto equivocado** | E055 ("una de manías") | Eligió `S04` (chicharritos) en vez de `S06` (maní). Error semántico, estable. |
+
+Hallazgo principal: **6 de 9 fallos no son del LLM sino del orden de la cascada de resolución**: el LLM
+acertó y el resolutor lo descartó. Además, la inestabilidad entre corridas (E019, E020, E025, E056, E059)
+viene casi toda de que a veces el LLM conserva la palabra que distingue en `producto` y a veces no.
+Nada de esto se cambió en este PR. Siguiente paso propuesto, para probarlo con el mismo protocolo:
+(1) resolver con el `texto` citado por el LLM además de `producto` (ahí sigue "quintal" o "de 4"), o aceptar
+el candidato único del LLM cuando cae dentro de las opciones difusas; (2) en el prompt, "coca" = kola y no
+omitir menciones de productos que parecen no existir. Medir en `dev` (con 3 repeticiones, por el ruido de
+arriba) y confirmar UNA vez en `propios`; `reserva` solo al final.
+
