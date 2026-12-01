@@ -1,6 +1,12 @@
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+# El LLM real cuesta dinero y necesita red: no corre salvo que se pida (`pytest -m llm`).
+addopts = "-m 'not llm'"
+markers = [
+    "datos: usa los parquets reales de datos/ (se marca sola); excluir con -m 'not datos'",
+    "llm: llama al LLM real vía OpenRouter (clave en .env, cuesta dinero); solo con -m llm",
+]
 
 [tool.ruff]
 line-length = 100

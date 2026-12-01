@@ -214,12 +214,24 @@ class Extraccion(_Modelo):
 # --------------------------------------------------------------------------- pedido
 
 
+MAX_MENSAJES = 20
+MAX_CARACTERES_MENSAJE = 2000  # un tope de cordura: evita gastar tokens en textos enormes
+
+
 class Solicitud(_Modelo):
     """Entrada: uno o varios mensajes de un mismo cliente."""
 
-    cliente_id: str
+    cliente_id: str = Field(min_length=1, max_length=20)
     fecha_hora: datetime
-    mensajes: list[str] = Field(min_length=1)
+    mensajes: list[Annotated[str, StringConstraints(max_length=MAX_CARACTERES_MENSAJE)]] = Field(
+        min_length=1, max_length=MAX_MENSAJES
+    )
+
+    @model_validator(mode="after")
+    def _hay_texto(self) -> Solicitud:
+        if not any(m.strip() for m in self.mensajes):
+            raise ValueError("los mensajes están vacíos")
+        return self
 
 
 def _dos_decimales(x: Decimal) -> Decimal:
@@ -298,3 +310,5 @@ class Pedido(_Modelo):
 
 # La respuesta de la API es el propio `Pedido`: Pydantic valida sus invariantes al construirlo.
 PedidoResponse = Pedido
+# Igual para la entrada: el cuerpo del POST es la `Solicitud`.
+PedidoRequest = Solicitud
