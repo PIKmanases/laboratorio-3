@@ -21,6 +21,11 @@ LangChain (orquestación), MLflow (experimentos/evaluación), FastAPI (API), Doc
 - Entender el español informal de Guatemala: abreviaturas, faltas de ortografía, correcciones a mitad del mensaje ("mejor 3, no 2"), pedidos en varios mensajes, audios transcritos.
 - Todo pedido debe ser **verificable**: cada línea conserva la referencia al fragmento del mensaje que la originó.
 
+## Arquitectura
+
+- `reglas.py`: **funciones puras** y dataclasses simples (`Producto`, `Cliente`, `Escala`, ...). Solo biblioteca estándar: nada de pandas, Pydantic, LLM ni FastAPI. Dinero en `Decimal`; días de visita como enteros 0-6. Un test lo verifica.
+- `pedido.py`: ensambla el `Pedido` con las reglas. `datos.py`: único lugar que usa pandas. `schemas.py`: contrato Pydantic (extracción del LLM y pedido).
+
 ## Convenciones
 
 - Idioma: código (identificadores) en inglés o español de forma consistente dentro del módulo; documentación, comentarios y mensajes al cliente en español.
