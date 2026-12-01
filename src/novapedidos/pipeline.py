@@ -35,6 +35,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import mlflow
+from mlflow.entities import SpanType
+
+from . import trazas
 from .extractor import ErrorExtraccion, Extractor, UsoLLM
 from .mensaje import Redactor
 from .pedido import (
@@ -47,6 +51,7 @@ from .pedido import (
     pedido_por_falla_de_extraccion,
     resolver_operaciones,
 )
+from .precios import PrecioModelo, costo_usd
 from .reglas import Cliente, Datos
 from .schemas import Estado, Extraccion, Pedido, PedidoResponse, Solicitud
 
@@ -67,13 +72,30 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True)
 class Dependencias:
-    """Lo que el pipeline necesita; se crea una vez al arrancar y se inyecta."""
+    """Lo que el pipeline necesita; se crea una vez al arrancar y se inyecta.
 
-    datos: Datos
-    extractor: Extractor
-    redactor: Redactor
+    Es una clase simple (no `dataclass`) a propósito: MLflow serializa los argumentos de cada
+    función trazada, y a un `dataclass` lo expande entero (todo el catálogo, ~150 KB por span). Una
+    clase simple se registra solo por su `repr`.
+    """
+
+    __slots__ = ("datos", "extractor", "precio", "redactor")
+
+    def __init__(
+        self,
+        datos: Datos,
+        extractor: Extractor,
+        redactor: Redactor,
+        precio: PrecioModelo | None = None,
+    ):
+        self.datos = datos
+        self.extractor = extractor
+        self.redactor = redactor
+        self.precio = precio  # USD por token del modelo (OpenRouter); None = costo desconocido
+
+    def __repr__(self) -> str:
+        return "Dependencias(datos, extractor, redactor, precio)"
 
 
 @dataclass
@@ -86,6 +108,7 @@ class Metadatos:
     tokens_salida: int = 0
     intentos_llm: int = 0
     extraccion_fallida: bool = False
+    costo_usd: float | None = None  # tokens x precio por token (None si no se conoce)
     latencia_total_s: float = 0.0
     latencias_s: dict[str, float] = field(default_factory=dict)  # por etapa
 
@@ -100,6 +123,7 @@ class Metadatos:
             "tokens_entrada": self.tokens_entrada,
             "tokens_salida": self.tokens_salida,
             "tokens_total": self.tokens_total,
+            "costo_usd": self.costo_usd,
             "intentos_llm": self.intentos_llm,
             "extraccion_fallida": self.extraccion_fallida,
             "latencia_total_s": self.latencia_total_s,
@@ -116,23 +140,27 @@ class Resultado:
 # --------------------------------------------------------------------------- etapas
 
 
+@mlflow.trace(name="extraer", span_type=SpanType.CHAIN)
 def extraer(mensajes: list[str], extractor: Extractor) -> tuple[Extraccion, UsoLLM]:
     """Etapa LLM. Lanza `ErrorExtraccion` (con `.uso`) si no hay extracción válida."""
     return extractor.extraer_con_uso(mensajes)
 
 
-def resolver(extraccion: Extraccion, cliente_id: str, datos: Datos) -> PedidoResuelto:
+@mlflow.trace(name="resolver", span_type=SpanType.CHAIN)
+def resolver(extraccion: Extraccion, cliente_id: str, deps: Dependencias) -> PedidoResuelto:
     """Historial (como agregar) + operaciones, una por una y en orden -> qué se pidió."""
-    return resolver_operaciones(extraccion, cliente_id, datos)
+    return resolver_operaciones(extraccion, cliente_id, deps.datos)
 
 
+@mlflow.trace(name="calcular", span_type=SpanType.CHAIN)
 def calcular(
-    resuelto: PedidoResuelto, cliente: Cliente, fecha_hora: datetime, datos: Datos
+    resuelto: PedidoResuelto, cliente: Cliente, fecha_hora: datetime, deps: Dependencias
 ) -> Calculo:
     """Disponibilidad, precios, descuentos, totales, crédito, motivos, estado y fecha (Decimal)."""
-    return calcular_pedido(resuelto, cliente, fecha_hora, datos)
+    return calcular_pedido(resuelto, cliente, fecha_hora, deps.datos)
 
 
+@mlflow.trace(name="generar_mensaje", span_type=SpanType.CHAIN)
 def generar_mensaje(pedido: Pedido, redactor: Redactor, fecha_hora: datetime) -> str:
     """Mensaje al cliente: plantilla, o LLM validado contra el pedido."""
     return redactor.redactar(pedido, fecha_hora)
@@ -155,11 +183,25 @@ def _cronometrar(latencias: dict[str, float], etapa: str) -> Iterator[None]:
         latencias[etapa] = time.perf_counter() - t0
 
 
-def interpretar_con_metadatos(solicitud: Solicitud, deps: Dependencias) -> Resultado:
-    """Solicitud -> respuesta validada + metadatos internos."""
+@mlflow.trace(name="interpretar", span_type=SpanType.CHAIN)
+def interpretar_con_metadatos(
+    solicitud: Solicitud, deps: Dependencias, request_id: str | None = None
+) -> Resultado:
+    """Solicitud -> respuesta validada + metadatos internos. Es la raíz de la traza de MLflow."""
     inicio = time.perf_counter()
     meta = Metadatos(version_prompt=deps.extractor.version_prompt, modelo=deps.extractor.modelo)
     lat = meta.latencias_s
+    # Contexto desde el inicio: si la solicitud falla (p. ej. cliente inexistente) la traza ya
+    # dice de quién era y con qué modelo/prompt.
+    trazas.anotar(
+        tags={
+            "cliente_id": solicitud.cliente_id,
+            "modelo": meta.modelo,
+            "version_prompt": meta.version_prompt,
+            "request_id": request_id,
+        },
+        request_id=request_id,
+    )
 
     # 1. Cliente primero: si no existe, ClienteNoEncontrado sin gastar tokens.
     cliente = buscar_cliente(solicitud.cliente_id, deps.datos)
@@ -179,9 +221,9 @@ def interpretar_con_metadatos(solicitud: Solicitud, deps: Dependencias) -> Resul
             pedido = Pedido(estado=Estado.FUERA_DE_ALCANCE)
         else:  # 4-5. resolver y calcular (a_pedido: único paso Decimal -> float)
             with _cronometrar(lat, "resolver"):
-                resuelto = resolver(extraccion, solicitud.cliente_id, deps.datos)
+                resuelto = resolver(extraccion, solicitud.cliente_id, deps)
             with _cronometrar(lat, "calcular"):
-                pedido = a_pedido(calcular(resuelto, cliente, solicitud.fecha_hora, deps.datos))
+                pedido = a_pedido(calcular(resuelto, cliente, solicitud.fecha_hora, deps))
     meta.tokens_entrada, meta.tokens_salida = uso.tokens_entrada, uso.tokens_salida
     meta.intentos_llm = uso.intentos
 
@@ -191,9 +233,33 @@ def interpretar_con_metadatos(solicitud: Solicitud, deps: Dependencias) -> Resul
     respuesta = construir_respuesta(pedido, mensaje)
 
     meta.latencia_total_s = time.perf_counter() - inicio
+    if deps.precio is not None:
+        meta.costo_usd = float(costo_usd(deps.precio, meta.tokens_entrada, meta.tokens_salida))
+    _anotar_traza(meta, respuesta)
     return Resultado(respuesta, meta)
 
 
-def interpretar(solicitud: Solicitud, deps: Dependencias) -> PedidoResponse:
+def _anotar_traza(meta: Metadatos, respuesta: PedidoResponse) -> None:
+    """Tags (para filtrar) y metadata (números) de la traza. No decide nada: solo registra."""
+    trazas.anotar(
+        tags={
+            "estado": respuesta.estado.value,
+            "extraccion_fallida": str(meta.extraccion_fallida).lower(),
+        },
+        metadata={
+            "tokens_entrada": meta.tokens_entrada,
+            "tokens_salida": meta.tokens_salida,
+            "tokens_total": meta.tokens_total,
+            "intentos_llm": meta.intentos_llm,
+            "costo_usd": None if meta.costo_usd is None else f"{meta.costo_usd:.8f}",
+            "latencia_total_s": f"{meta.latencia_total_s:.3f}",
+            **{f"latencia_{k}_s": f"{v:.3f}" for k, v in meta.latencias_s.items()},
+        },
+    )
+
+
+def interpretar(
+    solicitud: Solicitud, deps: Dependencias, request_id: str | None = None
+) -> PedidoResponse:
     """Punto de entrada: solo la respuesta (lo que se envía al cliente)."""
-    return interpretar_con_metadatos(solicitud, deps).respuesta
+    return interpretar_con_metadatos(solicitud, deps, request_id).respuesta

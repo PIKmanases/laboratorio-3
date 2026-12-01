@@ -90,6 +90,46 @@ Orden: buscar cliente -> `extraer` -> fuera de alcance -> `resolver` -> `calcula
 - **CI** (`.github/workflows/tests.yml`): en cada push y PR, Python 3.10 y 3.12, `ruff check`, `ruff format
   --check` y pytest en dos pasos (sin datos reales; con los parquets del repo). Sin claves ni red.
 
+## Trazas en MLflow (`trazas.py`, `precios.py`, `pipeline.py`)
+
+- **Qué queda por solicitud**: un árbol `interpretar` -> `extraer` (con las llamadas de LangChain
+  colgando: prompt, respuesta, modelo y tokens, vía `mlflow.langchain.autolog()`) -> `resolver` ->
+  `calcular` -> `generar_mensaje`, cada uno con su duración.
+- **Contexto de la raíz** (`mlflow.update_current_trace`, agrega la clave si no existe y la actualiza
+  si existe): *tags* (para filtrar) `cliente_id`, `modelo`, `version_prompt`, `request_id`, `estado`,
+  `extraccion_fallida`; *metadata* (números) tokens, intentos del LLM, latencia total y por etapa y
+  `costo_usd`. Se anota al inicio (para que una solicitud que falla, p. ej. 404, igual diga de quién
+  era) y al final. `request_id` también va como `client_request_id` para cruzar traza y log.
+- **Costo** = tokens de entrada x precio de entrada + tokens de salida x precio de salida, con el precio
+  por token que OpenRouter publica (`GET /models`, listado público) consultado UNA vez al arrancar
+  (timeout 3 s). Si falla o el modelo no tiene precio fijo, no se registra costo y todo sigue igual. Los
+  tokens de la cuenta son los del `Extractor` (suman reintentos), no los del autolog; coinciden.
+- **Configuración por entorno**: `MLFLOW_TRACKING_URI` (en Docker `http://mlflow:5000`) y
+  `MLFLOW_EXPERIMENT_NAME` (por omisión `novapedidos`); están en `.env.example`.
+- **Tolerancia a fallos** (MLflow es observabilidad, no parte del pedido):
+  - Arranque sin esperar: si MLflow no responde, el trazado queda desactivado (`mlflow.tracing.disable()`,
+    los `@mlflow.trace` no hacen nada) y un hilo reintenta con espera creciente (2 s a 30 s) hasta crear el
+    experimento; entonces activa el trazado solo. Si MLflow responde lento (la primera vez tardó más de
+    3 s), pasa lo mismo y se recupera en el siguiente intento.
+  - Límites cortos de MLflow: petición 3 s, 0 reintentos HTTP, 10 s de reintento al exportar (por omisión
+    120 s, 7 reintentos y 500 s).
+  - Exportación asíncrona con cola acotada: si MLflow cae con el servicio ya en marcha, las trazas de ese
+    lapso **se pierden** (queda un aviso en el log) y ninguna solicitud espera ni falla. Se aceptó: una
+    cola persistente sería más complejidad que valor para una traza.
+  - `trazas.anotar` nunca lanza. `/health` sigue siendo `ok`/`degradado` según `GET /health` de MLflow.
+- **Hallazgos**:
+  - `mlflow.set_tracking_uri` reactiva el trazado: hay que desactivarlo DESPUÉS (un test lo detectó).
+  - MLflow serializa los argumentos de cada función trazada y expande los `dataclass`: pasar `Datos` o
+    `Dependencias` metía ~150 KB de catálogo en cada span. `Dependencias` ahora es una clase simple (se
+    registra por su `repr`) y las etapas reciben `deps`, no `datos`. Un test fija el tamaño máximo.
+  - `mlflow.tracing.enable()` crea un `mlflow.db` en la carpeta actual: las pruebas dejan el trazado
+    desactivado salvo las marcadas `trazas` (sqlite temporal, sin red).
+- **Privacidad**: la traza incluye el texto del cliente y el prompt (es lo que se pidió ver). MLflow debe
+  quedar en una red interna; las claves nunca están en los spans (el cliente HTTP no las expone).
+- **Validación en vivo** (MLflow local + API + LLM real): traza con 10 spans, 5764/496 tokens y costo
+  `0.00015229` USD. Con MLflow apagado, 3 POST -> 200 y `/health` = `degradado`; al encenderlo, `/health` =
+  `ok` y las trazas se reanudan (las 3 del apagón se perdieron, como se esperaba).
+
 ## Primera medición real (dev set, 84 casos)
 
 Pipeline completo con LLM real, modelo `inclusionai/ling-3.0-flash` (`LLM_MODEL_BASICO`), prompt `v1`,

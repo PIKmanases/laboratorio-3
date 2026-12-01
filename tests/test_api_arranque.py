@@ -9,6 +9,7 @@ from langchain_core.runnables import RunnableLambda
 
 from conftest import CUERPO, KOLA600, extraccion, pide
 from novapedidos import api as api_mod
+from novapedidos import trazas
 from novapedidos.api import crear_app
 from novapedidos.extractor import ErrorConfiguracion, Extractor
 
@@ -90,17 +91,17 @@ def test_mlflow_disponible_usa_timeout_corto_y_tolera_errores(monkeypatch):
         vistos.update(url=url, timeout=timeout)
         raise httpx.ConnectTimeout("lento")
 
-    monkeypatch.setattr(api_mod.httpx, "get", get)
-    assert api_mod.mlflow_disponible("http://m:5000/") is False
-    assert vistos == {"url": "http://m:5000/health", "timeout": api_mod.TIMEOUT_MLFLOW_S}
-    assert 1 <= api_mod.TIMEOUT_MLFLOW_S <= 2
-    assert api_mod.mlflow_disponible(None) is False
+    monkeypatch.setattr(trazas.httpx, "get", get)
+    assert trazas.mlflow_disponible("http://m:5000/") is False
+    assert vistos == {"url": "http://m:5000/health", "timeout": trazas.TIMEOUT_MLFLOW_S}
+    assert 1 <= trazas.TIMEOUT_MLFLOW_S <= 2
+    assert trazas.mlflow_disponible(None) is False
 
 
 @pytest.mark.parametrize(("status", "esperado"), [(200, True), (500, False), (503, False)])
 def test_mlflow_disponible_segun_el_status(monkeypatch, status, esperado):
-    monkeypatch.setattr(api_mod.httpx, "get", lambda url, timeout: httpx.Response(status))
-    assert api_mod.mlflow_disponible("http://m:5000") is esperado
+    monkeypatch.setattr(trazas.httpx, "get", lambda url, timeout: httpx.Response(status))
+    assert trazas.mlflow_disponible("http://m:5000") is esperado
 
 
 # --------------------------------------------------------------------------- request id y log

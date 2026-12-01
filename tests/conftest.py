@@ -7,8 +7,8 @@ Dobles para probar la API sin LLM, sin MLflow y sin disco:
   * `mlflow`: verificador de MLflow programable (vivo/caído), con conteo de consultas.
   * `api` / `api_degradada`: `TestClient` de `crear_app(estado=...)` con todo lo anterior.
 
-Marcas (ver `pyproject.toml`): `datos` (usa los parquets reales; se aplica sola) y `llm` (llama
-al LLM real; no corre por defecto: `pytest -m llm`).
+Marcas (ver `pyproject.toml`): `datos` (usa los parquets reales; se aplica sola), `llm` (llama
+al LLM real; no corre por defecto: `pytest -m llm`) y `trazas` (usa MLflow con un almacén local).
 """
 
 import socket
@@ -42,17 +42,41 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.datos)
 
 
+LOCAL = {"127.0.0.1", "::1", "localhost"}
+
+
 @pytest.fixture(autouse=True)
 def sin_red(request, monkeypatch):
-    """Ninguna prueba puede abrir una conexión de red (OpenRouter, MLflow), salvo `@llm`."""
+    """Ninguna prueba puede salir a la red (OpenRouter, MLflow real), salvo `@llm`. Las conexiones
+    a esta misma máquina (127.0.0.1) sí se permiten: sirven para simular un MLflow caído o vivo."""
     if request.node.get_closest_marker("llm"):
         return
+    conectar, conectar_ex = socket.socket.connect, socket.socket.connect_ex
 
-    def bloqueado(self, *args, **kwargs):
-        raise AssertionError(f"la prueba intentó abrir una conexión de red: {args}")
+    def vigilado(real):
+        def _(self, direccion, *args, **kwargs):
+            if isinstance(direccion, tuple) and direccion and direccion[0] in LOCAL:
+                return real(self, direccion, *args, **kwargs)
+            raise AssertionError(f"la prueba intentó salir a la red: {direccion}")
 
-    monkeypatch.setattr(socket.socket, "connect", bloqueado)
-    monkeypatch.setattr(socket.socket, "connect_ex", bloqueado)
+        return _
+
+    monkeypatch.setattr(socket.socket, "connect", vigilado(conectar))
+    monkeypatch.setattr(socket.socket, "connect_ex", vigilado(conectar_ex))
+
+
+@pytest.fixture(autouse=True)
+def sin_trazas(request):
+    """MLflow desactivado en todas las pruebas (si no, los `@mlflow.trace` escribirían en un
+    `mlruns/` local). Las pruebas marcadas `trazas` lo activan con su propio almacén."""
+    import mlflow
+
+    if request.node.get_closest_marker("trazas"):
+        yield
+        return
+    mlflow.tracing.disable()
+    yield
+    # Sin `enable()` al final: reactivar el trazado crea un `mlflow.db` en la carpeta actual.
 
 
 # --------------------------------------------------------------------------- datos

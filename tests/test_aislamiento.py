@@ -6,5 +6,5 @@ import pytest
 
 
 def test_abrir_una_conexion_de_red_falla():
-    with pytest.raises(AssertionError, match="conexión de red"):
+    with pytest.raises(AssertionError, match="salir a la red"):
         socket.create_connection(("openrouter.ai", 443), timeout=1)
