@@ -29,6 +29,12 @@ class ClienteDesconocido(KeyError):
     """El `cliente_id` no existe en `clientes.parquet`."""
 
 
+def _candidatos(item: ItemExtraido, productos: dict[str, Producto]) -> list[str]:
+    """Skus del catálogo a los que podría referirse el item (sin repetir)."""
+    posibles = [item.sku] if item.sku is not None else item.candidatos
+    return [c for c in dict.fromkeys(posibles) if c in productos]
+
+
 def _resolver_sku(
     item: ItemExtraido, productos: dict[str, Producto]
 ) -> tuple[str | None, Pendiente | None]:
@@ -74,6 +80,10 @@ def construir_pedido(
     pedidas: dict[str, int] = {}  # sku -> unidades de venta, en orden de aparición
 
     # §3 lo de siempre: base sobre la que se aplican agregados y exclusiones.
+    # - Sin pedido entregado previo -> pendiente `sin_historial`.
+    # - Un sku del historial que ya no está en el catálogo NO se ignora en silencio ni se
+    #   reemplaza: va a pendientes (`producto_no_existe`) para que una persona lo vea, porque
+    #   entregar "lo de siempre" incompleto sin avisar sería un error silencioso.
     if extraccion.usa_habitual:
         habitual = reglas.ultimo_pedido_entregado(cliente_id, datos.historial)
         if habitual is None:
@@ -81,16 +91,36 @@ def construir_pedido(
                 Pendiente(motivo=MotivoPendiente.SIN_HISTORIAL, texto="lo de siempre")
             )
         else:
-            pedidas.update(habitual)
+            vigentes, descontinuados = reglas.separar_por_catalogo(habitual, productos)
+            pedidas.update(vigentes)
+            for sku in descontinuados:
+                pendientes.append(
+                    Pendiente(
+                        motivo=MotivoPendiente.PRODUCTO_NO_EXISTE,
+                        texto=f"lo de siempre: {sku} (ya no está en el catálogo)",
+                    )
+                )
 
     # §1-2 items del mensaje, en orden (las correcciones dependen del orden).
     for item in extraccion.items:
+        if item.accion is Accion.QUITAR:
+            # Quitar solo actúa sobre lo que ya está pedido: si el producto no estaba
+            # (ni en lo habitual ni en el mensaje), no hace nada y no genera pendientes.
+            presentes = [c for c in _candidatos(item, productos) if c in pedidas]
+            if len(presentes) == 1:
+                del pedidas[presentes[0]]
+            elif len(presentes) > 1:  # ambiguo y varios presentes: no se adivina cuál quitar
+                pendientes.append(
+                    Pendiente(
+                        motivo=MotivoPendiente.PRODUCTO_AMBIGUO,
+                        texto=item.texto,
+                        opciones=presentes,
+                    )
+                )
+            continue
         sku, pendiente = _resolver_sku(item, productos)
         if pendiente is not None:
             pendientes.append(pendiente)
-            continue
-        if item.accion is Accion.QUITAR:
-            pedidas.pop(sku, None)
             continue
         cantidad = _unidades_de_venta(productos[sku], item)
         if cantidad is None:
