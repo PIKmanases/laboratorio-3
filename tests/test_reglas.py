@@ -12,6 +12,7 @@ from novapedidos.reglas import (
     LineaHistorial,
     Producto,
     a_unidades_venta,
+    consolidar,
     descuento_pct,
     excede_credito,
     fecha_entrega,
@@ -199,3 +200,32 @@ def test_subtotal(cantidad, precio, desc, esperado):
 def test_limite_exacto_no_excede():
     assert not excede_credito(Decimal(100), Decimal(50), Decimal(150))
     assert excede_credito(Decimal(100), Decimal("50.01"), Decimal(150))
+
+
+# --------------------------------------------------------------------------- consolidar
+
+
+def test_consolidar_agregar_suma():
+    assert consolidar({"A": 2}, "agregar", "A", 3) == {"A": 5}
+    assert consolidar({"A": 2}, "agregar", "B", 1) == {"A": 2, "B": 1}
+
+
+def test_consolidar_corregir_reemplaza_y_mantiene_el_orden():
+    assert list(consolidar({"A": 2, "B": 1}, "corregir", "A", 5).items()) == [("A", 5), ("B", 1)]
+    assert consolidar({}, "corregir", "A", 5) == {"A": 5}  # corregir lo que no estaba = alta
+
+
+def test_consolidar_quitar_elimina_y_es_no_op_si_no_estaba():
+    assert consolidar({"A": 2, "B": 1}, "quitar", "A", 0) == {"B": 1}
+    assert consolidar({"B": 1}, "quitar", "A", 0) == {"B": 1}
+
+
+def test_consolidar_no_modifica_el_original():
+    original = {"A": 2}
+    consolidar(original, "agregar", "A", 1)
+    assert original == {"A": 2}
+
+
+def test_consolidar_accion_desconocida():
+    with pytest.raises(ValueError):
+        consolidar({}, "borrar", "A", 1)

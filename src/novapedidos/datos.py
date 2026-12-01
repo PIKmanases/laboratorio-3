@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from .reglas import Cliente, Datos, Escala, LineaHistorial, Producto
+from .resolucion import construir_indice
 
 DIR_DATOS = Path(__file__).resolve().parents[2] / "datos"
 
@@ -40,6 +41,7 @@ def cargar_datos(directorio: Path = DIR_DATOS) -> Datos:
             precio=Decimal(str(f["precio"])),
             disponible=bool(f["disponible"]),
             sustituto_sku=f["sustituto_sku"],
+            marca=f["marca"],
             presentacion=f["presentacion"],
             unidad_venta=f["unidad_venta"],
         )
@@ -79,4 +81,5 @@ def cargar_datos(directorio: Path = DIR_DATOS) -> Datos:
         escala=escala,
         historial=historial,
         sinonimos=sinonimos,
+        indice=construir_indice(productos, sinonimos),
     )
