@@ -1,0 +1,44 @@
+# API + servidor MLflow.   docker compose up --build
+#   API:    http://localhost:8000  (GET /health, POST /v1/pedidos/interpretar)
+#   MLflow: http://localhost:5000
+# Los secretos (OPENROUTER_API_KEY, modelos) se leen de `.env` (copia .env.example); no van en la imagen.
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0 # versión fija; misma serie que el cliente (requirements-api.txt)
+    # --allowed-hosts: MLflow 3 rechaza (403) un Host que no conozca; la API lo llama como `mlflow:5000`.
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts mlflow:5000,localhost:5000,127.0.0.1:5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-datos:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 120s  # el servidor tarda 1-2 min en estar listo la primera vez
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: novapedidos-api:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Dentro de la red de compose el servidor se llama `mlflow`, no `localhost`.
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mlflow-datos:

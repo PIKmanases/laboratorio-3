@@ -1,22 +1,5 @@
-# LLM / orquestación
-langchain>=0.3
-langchain-core>=0.3
-langchain-openai>=0.3  # cliente compatible con OpenRouter
-pydantic>=2.7
-pyarrow>=15
+-r requirements-api.txt
 
-# API
-fastapi>=0.115
-uvicorn[standard]>=0.30
-
-# Experimentos y evaluación
-mlflow>=3.18  # probado con 3.18 (mlflow.genai.evaluate, scorers y Guidelines)
-pandas>=2.2
-
-# Utilidades
-python-dotenv>=1.0
-httpx>=0.27
-
-# Desarrollo
+# Desarrollo y evaluación (no van en la imagen de la API)
 pytest>=8.0
 ruff>=0.6

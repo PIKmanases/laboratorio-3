@@ -1,0 +1,34 @@
+# Solo entra a la imagen lo que la API necesita: src/, datos/ y requirements-api.txt.
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Git y CI
+.git
+.github
+.githooks
+
+# Entornos y cachés
+.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# MLflow local (pesa cientos de MB) y bases de datos
+mlruns/
+mlartifacts/
+eval/
+*.db
+
+# No se ejecutan en el contenedor
+tests/
+scripts/
+evidencia/
+ejemplos/
+docker/
+*.md
+Dockerfile
+docker-compose*.yml
+.dockerignore
