@@ -8,3 +8,6 @@ mlruns/
 mlartifacts/
 *.db
 .DS_Store
+
+# Almacén local de MLflow para eval/evaluar.py cuando no hay servidor
+eval/.mlflow/

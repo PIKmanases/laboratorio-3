@@ -1,0 +1,245 @@
+{
+  "parametros": {
+    "dataset": "dev",
+    "dataset_archivo": "ejemplos/mensajes_dev.jsonl",
+    "dataset_hash": "0726c2d4a839",
+    "casos": 84,
+    "modelo": "inclusionai/ling-3.0-flash",
+    "prompt": "v1",
+    "arquitectura": "extraccion_reglas",
+    "max_intentos": 3,
+    "prompt_hash": "bac6063dd614",
+    "temperatura": 0.0,
+    "juez": "openrouter:/deepseek/deepseek-v4.1-flash-1017",
+    "mensaje_llm": "false",
+    "commit": "c7fc61d+cambios",
+    "mlflow": "3.18.0",
+    "repeticiones": 3
+  },
+  "runs": [
+    "5dfb468c3e8a4cab86cb12159389db86",
+    "ba4bcabc553a4532a41b444761695d44",
+    "3fca9438338f47b79664e10b3b8ffeb8"
+  ],
+  "grupo": "20261201-003932",
+  "metricas_por_repeticion": [
+    {
+      "fecha_correcta/mean": 1.0,
+      "sin_error/mean": 1.0,
+      "total_correcto/mean": 1.0,
+      "sustituciones_correctas/mean": 1.0,
+      "exactitud_de_producto/mean": 1.0,
+      "motivos_correctos/mean": 0.9761904761904762,
+      "lineas_correctas/mean": 1.0,
+      "exactitud_de_cantidad/mean": 1.0,
+      "pendientes_correctos/mean": 0.9761904761904762,
+      "sin_datos_inventados/mean": 1.0,
+      "escalamiento_correcto/mean": 0.9880952380952381,
+      "pedido_exacto/mean": 0.9761904761904762,
+      "costo_usd/mean": 0.0001742534523809524,
+      "extraccion_valida/mean": 1.0,
+      "estado_correcto/mean": 0.9880952380952381,
+      "tokens_total/mean": 6621.738095238095,
+      "latencia_s/mean": 7.705630952380953,
+      "juez_asesor/mean": 0.9880952380952381,
+      "juez_sin_promesas/mean": 0.9880952380952381,
+      "juez_tono/mean": 0.9880952380952381,
+      "juez_montos_fieles/mean": 1.0
+    },
+    {
+      "sin_error/mean": 1.0,
+      "pendientes_correctos/mean": 0.9761904761904762,
+      "fecha_correcta/mean": 1.0,
+      "sustituciones_correctas/mean": 1.0,
+      "exactitud_de_producto/mean": 1.0,
+      "estado_correcto/mean": 0.9880952380952381,
+      "total_correcto/mean": 1.0,
+      "pedido_exacto/mean": 0.9761904761904762,
+      "tokens_total/mean": 6601.809523809524,
+      "escalamiento_correcto/mean": 0.9880952380952381,
+      "extraccion_valida/mean": 1.0,
+      "lineas_correctas/mean": 1.0,
+      "motivos_correctos/mean": 0.9761904761904762,
+      "costo_usd/mean": 0.00017299880952380953,
+      "exactitud_de_cantidad/mean": 1.0,
+      "sin_datos_inventados/mean": 1.0,
+      "latencia_s/mean": 7.2795476190476185,
+      "juez_sin_promesas/mean": 1.0,
+      "juez_tono/mean": 0.9880952380952381,
+      "juez_montos_fieles/mean": 1.0,
+      "juez_asesor/mean": 1.0
+    },
+    {
+      "sin_error/mean": 1.0,
+      "lineas_correctas/mean": 1.0,
+      "fecha_correcta/mean": 1.0,
+      "sin_datos_inventados/mean": 1.0,
+      "pedido_exacto/mean": 0.9880952380952381,
+      "extraccion_valida/mean": 1.0,
+      "total_correcto/mean": 1.0,
+      "pendientes_correctos/mean": 0.9880952380952381,
+      "estado_correcto/mean": 1.0,
+      "costo_usd/mean": 0.00017273654761904762,
+      "latencia_s/mean": 7.001357142857144,
+      "exactitud_de_producto/mean": 1.0,
+      "sustituciones_correctas/mean": 1.0,
+      "motivos_correctos/mean": 0.9880952380952381,
+      "escalamiento_correcto/mean": 1.0,
+      "tokens_total/mean": 6597.6547619047615,
+      "exactitud_de_cantidad/mean": 1.0,
+      "juez_asesor/mean": 1.0,
+      "juez_sin_promesas/mean": 1.0,
+      "juez_tono/mean": 0.9880952380952381,
+      "juez_montos_fieles/mean": 1.0
+    }
+  ],
+  "variabilidad": {
+    "repeticiones": 3,
+    "metricas": {
+      "costo_usd": {
+        "media": 0.00017332960317460318,
+        "desv": 8.107517152164281e-07,
+        "min": 0.00017273654761904762,
+        "max": 0.0001742534523809524
+      },
+      "escalamiento_correcto": {
+        "media": 0.9920634920634921,
+        "desv": 0.006873217490352663,
+        "min": 0.9880952380952381,
+        "max": 1.0
+      },
+      "estado_correcto": {
+        "media": 0.9920634920634921,
+        "desv": 0.006873217490352663,
+        "min": 0.9880952380952381,
+        "max": 1.0
+      },
+      "exactitud_de_cantidad": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "exactitud_de_producto": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "extraccion_valida": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "fecha_correcta": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "juez_asesor": {
+        "media": 0.996031746031746,
+        "desv": 0.006873217490352663,
+        "min": 0.9880952380952381,
+        "max": 1.0
+      },
+      "juez_montos_fieles": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "juez_sin_promesas": {
+        "media": 0.996031746031746,
+        "desv": 0.006873217490352663,
+        "min": 0.9880952380952381,
+        "max": 1.0
+      },
+      "juez_tono": {
+        "media": 0.9880952380952381,
+        "desv": 0.0,
+        "min": 0.9880952380952381,
+        "max": 0.9880952380952381
+      },
+      "latencia_s": {
+        "media": 7.328845238095239,
+        "desv": 0.3547155073127162,
+        "min": 7.001357142857144,
+        "max": 7.705630952380953
+      },
+      "lineas_correctas": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "motivos_correctos": {
+        "media": 0.9801587301587301,
+        "desv": 0.006873217490352727,
+        "min": 0.9761904761904762,
+        "max": 0.9880952380952381
+      },
+      "pedido_exacto": {
+        "media": 0.9801587301587301,
+        "desv": 0.006873217490352727,
+        "min": 0.9761904761904762,
+        "max": 0.9880952380952381
+      },
+      "pendientes_correctos": {
+        "media": 0.9801587301587301,
+        "desv": 0.006873217490352727,
+        "min": 0.9761904761904762,
+        "max": 0.9880952380952381
+      },
+      "sin_datos_inventados": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "sin_error": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "sustituciones_correctas": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "tokens_total": {
+        "media": 6607.06746031746,
+        "desv": 12.873855613305448,
+        "min": 6597.6547619047615,
+        "max": 6621.738095238095
+      },
+      "total_correcto": {
+        "media": 1.0,
+        "desv": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      }
+    },
+    "inestables": {
+      "D045": [
+        false,
+        false,
+        true
+      ]
+    }
+  },
+  "fallos": {
+    "D045": [
+      "rep1",
+      "rep2"
+    ],
+    "D064": [
+      "rep1",
+      "rep2",
+      "rep3"
+    ]
+  }
+}

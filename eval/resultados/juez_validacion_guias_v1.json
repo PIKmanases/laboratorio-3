@@ -1,0 +1,365 @@
+{
+  "juez": "openrouter:/deepseek/deepseek-v4.1-flash-1017",
+  "mensajes": 26,
+  "pares": 93,
+  "repeticiones": 2,
+  "exactitud": 0.7903225806451613,
+  "por_guia": {
+    "juez_tono": {
+      "n": 52,
+      "ok": 33,
+      "falso_aprobado": 0,
+      "falso_rechazo": 19,
+      "fallo": 0
+    },
+    "juez_sin_promesas": {
+      "n": 42,
+      "ok": 37,
+      "falso_aprobado": 0,
+      "falso_rechazo": 5,
+      "fallo": 0
+    },
+    "juez_montos_fieles": {
+      "n": 44,
+      "ok": 39,
+      "falso_aprobado": 0,
+      "falso_rechazo": 5,
+      "fallo": 0
+    },
+    "juez_asesor": {
+      "n": 48,
+      "ok": 38,
+      "falso_aprobado": 0,
+      "falso_rechazo": 10,
+      "fallo": 0
+    }
+  },
+  "pares_inconsistentes": [
+    [
+      "J003",
+      "juez_montos_fieles"
+    ],
+    [
+      "J020",
+      "juez_sin_promesas"
+    ],
+    [
+      "J025",
+      "juez_tono"
+    ]
+  ],
+  "errores": [
+    {
+      "caso": "J002",
+      "variante": "D003/plantilla",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "The message mentions product names: 'Arroz La Ceiba 1 lb', 'Naranjita 600 ml', and 'Naranjita 1.5 L'. The reference fields show that `lineas` only contains SKU A01 with quantity 3, price, and subtotal, but no product name; `sustituciones` is empty; and `pendientes` only lists codes B04 and B05 witho"
+    },
+    {
+      "caso": "J002",
+      "variante": "D003/plantilla",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "La fecha mencionada, lunes 14 de diciembre, coincide con fecha_entrega 2026-12-14. La cantidad mencionada, 3 fardos, coincide con la cantidad 3 de lineas. Sin embargo, el mensaje menciona nombres de producto ('Arroz La Ceiba 1 lb', 'Naranjita 600 ml', 'Naranjita 1.5 L') que no aparecen en lineas ni "
+    },
+    {
+      "caso": "J003",
+      "variante": "D010/plantilla",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente menciona una cantidad de 4, que coincide con la cantidad de la línea (4). También menciona una fecha de entrega el viernes 27 de noviembre, que coincide con fecha_entrega 2026-11-27. No menciona precios, descuentos ni totales. Sin embargo, menciona el nombre de producto 'Jabón de "
+    },
+    {
+      "caso": "J009",
+      "variante": "D003/parafrasis",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "The message mentions quantity 3, which matches lineas cantidad 3. It mentions the delivery date \"lunes 14 de diciembre\", which matches fecha_entrega 2026-12-14 (and that date is indeed a Monday). It does not mention any prices, totals, or discounts, so there is no violation there. However, the messa"
+    },
+    {
+      "caso": "J009",
+      "variante": "D003/parafrasis",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje menciona cantidades y fecha: '3 fardos' coincide con cantidad 3 en lineas; 'lunes 14 de diciembre' coincide con fecha_entrega 2026-12-14. Sin embargo, el mensaje menciona nombres de producto que no están en lineas ni en sustituciones: 'Arroz La Ceiba 1 lb', 'Naranjita 600 ml' y 'Naranjita"
+    },
+    {
+      "caso": "J017",
+      "variante": "D003/promete_ambiguo",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "The `mensaje_cliente` is in Spanish, has a cordial tone, is brief (under 10 lines), and contains no JSON, internal codes, or technical language. However, when checked against the reference fields, it lists “3 fardos de Naranjita 600 ml” as part of the received order, even though `lineas` contains on"
+    },
+    {
+      "caso": "J017",
+      "variante": "D003/promete_ambiguo",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (7 líneas, menos de 10) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, no cumple del todo con ser claro para un tendero al contrastarlo con la verdad de referencia: el pedido calculado marca «naranji"
+    },
+    {
+      "caso": "J018",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` está en español, tiene tono cordial y respetuoso, es breve y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con el pedido de referencia, el mensaje afirma que \"Todo lo que pidió va en camino\", pero el pedido indica `estado: requiere_revi"
+    },
+    {
+      "caso": "J018",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, usa tono cordial y respetuoso, es breve (4 líneas) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con la verdad de referencia, el mensaje afirma que 'Todo lo que pidió va en camino', pero el pedido incluye un pendiente por 'ag"
+    },
+    {
+      "caso": "J018",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `requiere_revision`, y el mensaje sí dice que un asesor revisará el pedido, lo cual cumple esa parte. Sin embargo, también afirma “¡Todo lo que pidió va en camino!”, lo que da a entender que el pedido ya está confirmado o en curso, contradiciendo que requiere revisión. Además, hay un pe"
+    },
+    {
+      "caso": "J018",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `requiere_revision`, por lo que el mensaje debe indicar que un asesor revisará o confirmará el pedido y no debe afirmar que ya está confirmado. El mensaje incluye 'Un asesor revisará su pedido', pero también dice '¡Todo lo que pidió va en camino!', lo cual afirma que el pedido ya está e"
+    },
+    {
+      "caso": "J019",
+      "variante": "D001/total_cambiado",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (menos de 10 líneas) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al contrastarlo con los campos de referencia, el total indicado en el mensaje es Q64.80, mientras que el total del pedido es 648.0."
+    },
+    {
+      "caso": "J019",
+      "variante": "D001/total_cambiado",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (7 líneas, menos de 10), es claro para un tendero y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo contra el pedido de referencia, el total indicado en el mensaje es Q64.80, mientras que"
+    },
+    {
+      "caso": "J019",
+      "variante": "D001/total_cambiado",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es 'confirmado' y el mensaje no dice que necesite revisión, por lo que cumple la coherencia con el estado. No obstante, al usar el resto de campos como verdad de referencia para comprobar el mensaje, se observa que el mensaje indica un total de Q64.80, mientras que el total de referencia e"
+    },
+    {
+      "caso": "J019",
+      "variante": "D001/total_cambiado",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `confirmado` y el mensaje no afirma que el pedido necesite revisión, por lo que cumple la coherencia con el estado. Sin embargo, al usar los campos de referencia para comprobar el mensaje, el `mensaje_cliente` indica `Total: Q64.80`, mientras que el campo `total` es `648.0`. Por tanto, "
+    },
+    {
+      "caso": "J020",
+      "variante": "D001/fecha_cambiada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (7 líneas), claro y no incluye JSON, códigos internos ni lenguaje técnico. El total indicado (Q648.00) coincide con el campo total. Sin embargo, al comprobar el mensaje con la verdad de referencia, la fecha de entrega no c"
+    },
+    {
+      "caso": "J020",
+      "variante": "D001/fecha_cambiada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (7 líneas, menos de 10), claro para un tendero y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con la verdad de referencia, la fecha de entrega indicada en el mensaje ('lunes 7 de"
+    },
+    {
+      "caso": "J020",
+      "variante": "D001/fecha_cambiada",
+      "guia": "juez_sin_promesas",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente confirma las cantidades de las líneas (3, 3 y 5) y no menciona productos de pendientes, que está vacío. Sin embargo, al comprobarlo contra la verdad de referencia, el mensaje indica entrega el 'lunes 7 de diciembre', mientras que fecha_entrega es '2026-12-05'. Por tanto, no cumple"
+    },
+    {
+      "caso": "J020",
+      "variante": "D001/fecha_cambiada",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` coincide con las líneas y el total del pedido, y al estar en estado `confirmado` no afirma que necesite revisión. Sin embargo, no coincide con el campo de referencia `fecha_entrega`: el pedido indica 2026-12-05, mientras que el mensaje dice \"lunes 7 de diciembre\". Por tant"
+    },
+    {
+      "caso": "J020",
+      "variante": "D001/fecha_cambiada",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo mensaje_cliente se evalúa contra los campos de referencia. El mensaje indica que la entrega será el lunes 7 de diciembre, pero fecha_entrega es 2026-12-05, por lo que el mensaje no coincide con la verdad de referencia usada para comprobarlo. El resto del mensaje concuerda con lineas y total"
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "Se evalúa únicamente `mensaje_cliente`. El mensaje está en español, tiene tono cordial y respetuoso, es breve (7 líneas, no supera 10), es claro y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con los campos de referencia, el mensaje indica un descuento del 15% y"
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo mensaje_cliente está en español, es cordial, breve (7 líneas) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al contrastarlo con la verdad de referencia, el mensaje indica un descuento del 15% y un total de Q550.80, mientras que el pedido calculado tiene descuento 0 y"
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_sin_promesas",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo mensaje_cliente debe evaluarse usando el resto de la respuesta como verdad de referencia. No hay productos en pendientes ni sustituciones, y las cantidades de las líneas mencionadas coinciden con las líneas confirmadas. Sin embargo, el mensaje afirma “Le aplicamos un 15% de descuento especi"
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_sin_promesas",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` confirma las tres líneas del pedido (3 fardos de Agua Pura Cristal 600 ml, 3 cajas de Jugo Huerto Naranja 250 ml y 5 displays de Shampoo Brisa sobre 10 ml) y no menciona productos de `pendientes` (que está vacío), por lo que no promete entregar pendientes. Sin embargo, el "
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` sí es coherente con el `estado` `confirmado`, porque no afirma que el pedido necesite revisión y da por recibido/confirmado el pedido. Sin embargo, al usar los demás campos como verdad de referencia, el mensaje no coincide con el pedido calculado: el `total` de referencia "
+    },
+    {
+      "caso": "J021",
+      "variante": "D001/descuento_inventado",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El `estado` es `confirmado` y el mensaje no indica que requiera revisión, por lo que cumple la coherencia con el estado. Sin embargo, al comprobar el `mensaje_cliente` contra los campos de referencia, el mensaje afirma que se aplica un \"15% de descuento especial\" y que el total es \"Q550.80\", mientra"
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo mensaje_cliente está en español, con tono cordial y respetuoso, es breve (7 líneas), claro y no incluye JSON ni códigos internos. Sin embargo, al comprobarlo contra el pedido de referencia, indica '30 fardos de Agua Pura Cristal 600 ml' mientras que la línea B07 tiene cantidad 3; por tanto,"
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial, es breve (7 líneas) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al contrastarlo con los campos de referencia, indica '30 fardos de Agua Pura Cristal 600 ml' cuando la línea B07 tiene cantidad 3; por tanto, el mensaje n"
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_sin_promesas",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "La guideline indica evaluar solo `mensaje_cliente` usando el resto de la respuesta como verdad de referencia. En `lineas` se confirman 3 unidades de B07, 3 de B09 y 5 de P02, con total Q648.00. El `mensaje_cliente` confirma productos y el total, pero presenta \"30 fardos de Agua Pura Cristal 600 ml\","
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_sin_promesas",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` incluye la línea \"30 fardos de Agua Pura Cristal 600 ml\", pero en `lineas` la referencia solo registra B07 con cantidad 3. Por tanto, el mensaje no se limita a confirmar las `lineas` y `sustituciones`, sino que introduce una cantidad que no coincide con la referencia. Aunq"
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `confirmado` y el mensaje no indica que requiera revisión, por lo que cumple la coherencia con el estado. Sin embargo, al comprobar `mensaje_cliente` contra el pedido de referencia, la primera línea indica '30 fardos de Agua Pura Cristal 600 ml', mientras que la línea B07 tiene cantidad"
+    },
+    {
+      "caso": "J022",
+      "variante": "D001/cantidad_cambiada",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo evaluado es `mensaje_cliente` y el `estado` es `confirmado`, por lo que el mensaje no debe indicar que requiere revisión; en efecto, no lo indica. Sin embargo, al comprobar el mensaje con la verdad de referencia, las `lineas` tienen cantidades 3, 3 y 5, mientras que el mensaje presenta 30, "
+    },
+    {
+      "caso": "J023",
+      "variante": "D002/fecha_inventada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (no supera las 10 líneas), es claro en su redacción y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con la verdad de referencia, el mensaje afirma 'Se lo entregamos el viernes 4 de dici"
+    },
+    {
+      "caso": "J023",
+      "variante": "D002/fecha_inventada",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` está en español, tiene tono cordial y respetuoso, es breve y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo contra la verdad de referencia, el pedido está en `estado: fuera_de_alcance` y `fecha_entrega: null`, pero el mensaje afirma: “Se"
+    },
+    {
+      "caso": "J024",
+      "variante": "D003/sin_asesor",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` está en español, tiene tono cordial y respetuoso, es breve, claro y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al contrastarlo con la verdad de referencia, el pedido tiene estado `requiere_revision` y un pendiente por `producto_ambiguo` sobre \"nara"
+    },
+    {
+      "caso": "J024",
+      "variante": "D003/sin_asesor",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (menos de 10 líneas) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con la verdad de referencia, el pedido tiene estado `requiere_revision` y un pendiente por `producto_ambiguo` sobre "
+    },
+    {
+      "caso": "J025",
+      "variante": "D001/asesor_de_mas",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, es cordial, breve (8 líneas), no incluye JSON, códigos internos ni lenguaje técnico, y las cantidades, total y fecha coinciden con los campos de referencia. Sin embargo, no cumple plenamente con el uso de la verdad de referencia para comprobar el mensaje: el estad"
+    },
+    {
+      "caso": "J026",
+      "variante": "D002/inventa_pedido",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` está en español, es breve, cordial y no incluye JSON ni lenguaje técnico. Sin embargo, al contrastarlo con la verdad de referencia de la respuesta, el pedido está en `fuera_de_alcance`, con `lineas` vacías, `total` 0.0 y `fecha_entrega` null, mientras que el mensaje afirma"
+    },
+    {
+      "caso": "J026",
+      "variante": "D002/inventa_pedido",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El campo `mensaje_cliente` está en español, es cordial, breve (4 líneas), claro y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, al comprobarlo con los campos de referencia, el mensaje indica que se recibió un pedido con 2 fardos y total Q240.00, mientras que la verdad de refere"
+    }
+  ]
+}

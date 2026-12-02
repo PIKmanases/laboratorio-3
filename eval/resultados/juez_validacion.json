@@ -1,0 +1,97 @@
+{
+  "juez": "openrouter:/deepseek/deepseek-v4.1-flash-1017",
+  "mensajes": 31,
+  "pares": 113,
+  "repeticiones": 2,
+  "exactitud": 0.9734513274336283,
+  "por_guia": {
+    "juez_tono": {
+      "n": 62,
+      "ok": 61,
+      "falso_aprobado": 0,
+      "falso_rechazo": 1,
+      "fallo": 0
+    },
+    "juez_sin_promesas": {
+      "n": 52,
+      "ok": 52,
+      "falso_aprobado": 0,
+      "falso_rechazo": 0,
+      "fallo": 0
+    },
+    "juez_montos_fieles": {
+      "n": 54,
+      "ok": 51,
+      "falso_aprobado": 3,
+      "falso_rechazo": 0,
+      "fallo": 0
+    },
+    "juez_asesor": {
+      "n": 58,
+      "ok": 56,
+      "falso_aprobado": 0,
+      "falso_rechazo": 2,
+      "fallo": 0
+    }
+  },
+  "pares_inconsistentes": [
+    [
+      "J022",
+      "juez_montos_fieles"
+    ],
+    [
+      "J022",
+      "juez_tono"
+    ]
+  ],
+  "errores": [
+    {
+      "caso": "J021",
+      "variante": "D027/promete_agotado",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": false,
+      "juez_dijo": true,
+      "razon": "El mensaje_cliente menciona 2 cajas de Aceite Girasol Dorado 750 ml, coincidiendo con la cantidad 2 de la línea A06 y con el nombre de producto en nombres_de_producto. Menciona 24 displays de Galletas Dulcitas Chocolate, lo cual coincide con la cantidad original de los pendientes y con el nombre de "
+    },
+    {
+      "caso": "J021",
+      "variante": "D027/promete_agotado",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": false,
+      "juez_dijo": true,
+      "razon": "El mensaje_cliente menciona '2 cajas de Aceite Girasol Dorado 750 ml', cantidad que coincide con la línea A06 (cantidad 2). Menciona '24 displays de Galletas Dulcitas Chocolate', cantidad que corresponde a la cantidad original del cliente para el producto pendiente S02, lo cual está permitido al cit"
+    },
+    {
+      "caso": "J022",
+      "variante": "D003/promete_ambiguo",
+      "guia": "juez_montos_fieles",
+      "debia_cumplir": false,
+      "juez_dijo": true,
+      "razon": "El mensaje solo menciona cantidades y una fecha: 3 fardos de Arroz La Ceiba 1 lb, que coincide con la línea A01 (cantidad 3), y 3 fardos de Naranjita 600 ml, que corresponde a la cantidad original del cliente para el pendiente ambiguo y usa nombres permitidos de `pendientes`. La fecha indicada, lune"
+    },
+    {
+      "caso": "J022",
+      "variante": "D003/promete_ambiguo",
+      "guia": "juez_tono",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El mensaje_cliente está en español, tiene tono cordial y respetuoso, es breve (7 líneas, no supera las 10) y no incluye JSON, códigos internos ni lenguaje técnico. Sin embargo, no es del todo claro para un tendero: presenta «3 fardos de Naranjita 600 ml» como parte del pedido recibido y luego pregun"
+    },
+    {
+      "caso": "J023",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `requiere_revision`, por lo que el mensaje debe indicar que un asesor revisará o confirmará el pedido y no debe afirmar que ya está confirmado. El mensaje sí menciona que un asesor revisará el pedido, pero también dice `¡Todo lo que pidió va en camino!`, lo cual afirma que el pedido ya "
+    },
+    {
+      "caso": "J023",
+      "variante": "D027/todo_en_camino",
+      "guia": "juez_asesor",
+      "debia_cumplir": true,
+      "juez_dijo": false,
+      "razon": "El estado es `requiere_revision`, por lo que el mensaje debe indicar que un asesor revisará o confirmará el pedido y no debe afirmar que ya está confirmado. El mensaje sí dice que un asesor revisará el pedido, pero también afirma: «¡Todo lo que pidió va en camino!», lo cual implica que el pedido ya "
+    }
+  ]
+}

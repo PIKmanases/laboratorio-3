@@ -824,7 +824,9 @@ def _pedido(c: dict) -> dict:
         p = PRODUCTOS.loc[sku]
         if p.disponible:
             _suma(entregadas, sku, n)
-        elif p.sustituto_sku and PRODUCTOS.loc[p.sustituto_sku, "disponible"]:
+        elif pd.notna(p.sustituto_sku) and PRODUCTOS.loc[p.sustituto_sku, "disponible"]:
+            # `notna`: según la versión de pandas, un sustituto ausente llega como None o como NaN
+            # (que es "verdadero" en Python); con pandas 3 en CI esto fallaba con KeyError: nan.
             sust.append((sku, p.sustituto_sku, n))
             _suma(entregadas, p.sustituto_sku, n)
         else:

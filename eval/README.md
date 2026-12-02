@@ -4,6 +4,7 @@
 |---|---|---|---|
 | **dev** | `ejemplos/mensajes_dev.jsonl` | `D001`–`D084` | Iterar el prompt y las reglas. Ya se ha mirado mucho: sus números están inflados. |
 | **propios** | `eval/casos_propios.jsonl` | `E001`–`E068` | **Solo medir.** Escrito aparte, con un esperado independiente del sistema. |
+| **reserva** | `eval/casos_reserva.jsonl` | (aún no existe) | Evaluación final. No se mira ni se mide hasta entonces. |
 
 ## Reglas para no engañarse
 
@@ -36,9 +37,20 @@
 - **Mixtos** con los cinco motivos de revisión a la vez, ambigüedad entre categorías ("jabón"),
   marcas que no se venden ("pepsi"), consultas y reclamos con productos mencionados.
 
-## Medir
+## Medir con MLflow (`evaluar.py`)
 
 ```bash
-.venv/bin/python scripts/medir_pipeline.py --casos eval/casos_propios.jsonl   # LLM real
-pytest tests/test_casos_eval.py                                                # solo valida los archivos
+.venv/bin/python eval/evaluar.py --dataset propios --modelo inclusionai/ling-3.0-flash --prompt v1
+.venv/bin/python eval/evaluar.py --dataset dev --repeticiones 3     # mide la variabilidad
+.venv/bin/python eval/evaluar.py --dataset propios --sin-juez       # sin gastar en el juez
+.venv/bin/python eval/validar_juez.py                               # valida al juez (casos_juez.jsonl)
+.venv/bin/python eval/analizar_errores.py --dataset propios --grupo <grupo>   # casos fallidos, con su traza
+pytest tests/test_casos_eval.py tests/test_evaluacion_mlflow.py     # sin LLM ni red
 ```
+
+`evaluar.py` corre el PIPELINE (no la API), califica con scorers de código y un juez LLM solo para el
+mensaje, y deja en MLflow una corrida por repetición (con conjunto, hash, modelo, prompt, commit...).
+Si no hay servidor en `MLFLOW_TRACKING_URI` usa `eval/.mlflow/` (no se versiona). Los resúmenes quedan en
+`eval/resultados/`. Cuesta dinero (LLM real). Detalle y resultados en `DECISIONES.md`.
+
+`scripts/medir_pipeline.py` es la medición simple anterior (sin MLflow ni juez), útil para una pasada rápida.
