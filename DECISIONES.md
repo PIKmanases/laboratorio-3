@@ -278,8 +278,8 @@ pandas 3 (CI) un valor ausente llega como `NaN`, que en Python es verdadero, y e
   `+cambios` si el árbol está sucio), versión de MLflow y repeticiones. `evaluar.py` usa el servidor de
   `MLFLOW_TRACKING_URI` si responde y, si no, un sqlite local en `eval/.mlflow/` (ignorado por git). Los
   resúmenes quedan en `eval/resultados/`. Límite: el LLM no es determinista aunque la temperatura sea 0.
-- **Conjunto `reserva`**: `--dataset reserva` está soportado pero `eval/casos_reserva.jsonl` no existe: es
-  para la evaluación final, se escribirá aparte y no se mirará hasta entonces. Hoy da un error claro.
+- **Conjunto `reserva`**: `eval/casos_reserva.jsonl` (R001–R043) es para la evaluación final: se corre UNA
+  vez, con la configuración ya elegida (resultado en "Elección del modelo").
 
 ### Variabilidad (3 corridas idénticas por conjunto; `ling-3.0-flash`, prompt `v1`)
 
@@ -320,4 +320,66 @@ Nada de esto se cambió en este PR. Siguiente paso propuesto, para probarlo con 
 el candidato único del LLM cuando cae dentro de las opciones difusas; (2) en el prompt, "coca" = kola y no
 omitir menciones de productos que parecen no existir. Medir en `dev` (con 3 repeticiones, por el ruido de
 arriba) y confirmar UNA vez en `propios`; `reserva` solo al final.
+
+## Elección del modelo
+
+Evidencia completa en `evidencia/` (`criterio_decision.md`, `humo.md`, `resumen.md`, `resultados.json`,
+`costo_vs_calidad.png`, `corridas/`, `precios.json`). El criterio se escribió y versionó ANTES de correr nada
+(commit `921edaf`); `eval/comparar.py` lo aplica literalmente.
+
+**Qué se comparó** (un factor por vez, base `ling-3.0-flash` + prompt `v1` + `function_calling`): el
+**modelo** (`deepseek-v4.1-flash-1017`, `mistral-nemo`, `glm-5.3-flash`, `claude-haiku-5.5`) y el **método de
+salida estructurada** (`json_schema` en el modelo base). Modelos elegidos del listado público de OpenRouter:
+admiten tool calling o structured outputs, entrada y salida ≤ US$ 0.50/M, prioridad a los ya usados en el
+proyecto y luego a los más baratos de otras familias. **Enmienda previa a medir:** `gemini-2.5-flash-lite`
+respondió HTTP 400 a toda solicitud con nuestro esquema (ambos métodos), así que se sustituyó por
+`claude-haiku-5.5`; "soporta tool calling" en el listado NO garantiza que acepte nuestro JSON Schema.
+
+**Condiciones iguales:** mismo commit, conjuntos (`dev` 84 + `propios` 68), prompt, temperatura 0, 8 casos en
+paralelo, sin juez (el mensaje es de plantilla y no discrimina entre modelos), rondas intercaladas con el
+orden invertido en las pares.
+
+| Configuración | `pedido_exacto` [Δ vs base, IC 95 %] | Extracción válida | p50 / p95 (s) | USD por 1 000 | USD por pedido correcto |
+|---|---|---|---|---|---|
+| `ling-fc` (base) | 0.976 | 1.000 | 5.4 / 16.3 | 0.167 | 0.000171 |
+| `deepseek-fc` | 0.993 [+1.8, −0.2 a +4.2] | 1.000 | 3.5 / 8.8 | 0.194 | 0.000195 |
+| `nemo-fc` | 0.757 [−21.9, −27.9 a −16.2] | **0.928** | 5.0 / 15.2 | 0.190 | 0.000250 |
+| `glm-fc` | 0.961 [−1.5, −3.5 a +0.4] | 0.998 | 3.6 / 15.9 | 0.282 | 0.000294 |
+| `haiku-fc` | 0.954 [−2.2, −5.5 a +1.1] | 1.000 | 3.7 / 8.4 | 0.935 | 0.000980 |
+| **`ling-json`** | **0.980 [+0.4, −1.8 a +3.0]** | 1.000 | 4.9 / 18.5 | **0.131** | **0.000133** |
+
+Costo = tokens de la traza x precio publicado el 1 dic 2026 (incluye reintentos; sin descuentos por caché).
+Latencia: de punta a punta por solicitud, sobre todas las llamadas. Ninguna configuración confirmó un pedido
+que debía ir a revisión (0.00 % de `confirmacion_erronea` en las seis).
+
+**Decisión (regla aplicada paso a paso):** (1) puertas: `mistral-nemo` queda fuera (`extraccion_valida`
+0.928 y `sin_datos_inventados` 0.963); (2) equivalentes a la mejor (≤ 2 puntos): `ling-fc`, `deepseek-fc`,
+`ling-json`; (3-4) para cambiar la base hacía falta ahorrar ≥ 20 % o mejorar con IC que excluyera 0:
+`deepseek-fc` cuesta 16 % MÁS y su IC incluye 0; `ling-json` ahorra 22 % con calidad equivalente.
+**Ganador: `inclusionai/ling-3.0-flash` con salida `json_schema`.** El modelo no cambia; cambia el método.
+`.env.example` queda con `LLM_MODEL_BASICO=inclusionai/ling-3.0-flash` y `LLM_METODO_SALIDA=json_schema`
+(`Extractor.crear` lo lee de `.env`; por omisión sigue siendo `function_calling`).
+
+**Qué NO dice la evidencia (léelo antes de fiarte del ganador):**
+- `ling-json` es **equivalente** a la base en calidad (IC [−1.8, +3.0]), no mejor: lo que gana es **costo**.
+  Usa ~26 % menos tokens por solicitud (4 832 contra 6 499); la causa no se investigó (hipótesis: no envía la
+  definición de herramienta).
+- Su **p95 de latencia es el peor** (18.5 s contra 16.3 s de la base; el límite era 20 s): la cola larga es de
+  los proveedores de `ling`, no del método. Si la latencia importara más que el costo, la alternativa honesta
+  es **`deepseek-v4.1-flash-1017`**: +1.8 puntos de calidad (IC 95 % de −0.2 a +4.2, en el borde), p95 de 8.8 s
+  y solo US$ 0.027 más por 1 000 solicitudes. La regla escrita de antemano no la elige porque pedía ahorro o
+  una mejora con IC que excluyera 0; es una decisión de negocio que conviene revisar.
+- **`ling-json` tiene 2 de las 3 rondas**: la comparación se detuvo antes de su tercera ronda (por indicación,
+  no por un fallo). Se comprobó que la decisión es la misma analizando solo las 2 rondas comunes a todas las
+  configuraciones (`evidencia/resumen_2rondas.md`: `ling-json` 0.980, ahorro 21 %).
+- Son 152 casos (84 + 68) que ya se habían usado para otras decisiones del proyecto, y los IC son por caso
+  (no por llamada). `claude-haiku-5.5` cuesta 5.6x y no mejora (0.954).
+- **Reserva, corrida UNA vez** (`evidencia/reserva.json`; 43 casos `R001–R043`, escritos antes de comparar, con
+  esperado independiente; configuración ganadora `ling-3.0-flash` + `json_schema`, **sin juez** del mensaje
+  por falta de crédito): `pedido_exacto` 43/43 (1.000), `extraccion_valida` 1.000, `sin_datos_inventados`
+  1.000, costo 0.000126 USD por caso, latencia media 6.9 s, p95 12.7 s (máx. 33.2 s; cumple el p95 ≤ 20 s).
+  Una sola repetición: no mide la variabilidad entre corridas (en dev/propios fue de 0.7–1.7 pts), y el 1.000
+  es sobre solo 43 casos, así que no demuestra una exactitud perfecta; confirma que no hay una caída
+  respecto de dev/propios (0.980). Los casos de la reserva los escribí yo antes de comparar, pero pueden ser
+  más fáciles que los de `propios`. Tampoco se calificó `mensaje_cliente` con el juez en este conjunto.
 

@@ -90,19 +90,34 @@ def _metricas(res) -> dict[str, float]:
     return {k: float(v) for k, v in res.metrics.items()}
 
 
+def _simple(v):
+    """numpy/pandas -> tipos de Python (para guardar en JSON)."""
+    if hasattr(v, "item"):
+        v = v.item()
+    return v
+
+
 def _filas(res) -> dict[str, dict[str, object]]:
-    """caso_id -> {scorer: valor} de una corrida."""
+    """caso_id -> {scorer: valor, estado_obtenido: ...} de una corrida."""
     df = res.result_df
     valores = [c for c in df.columns if c.endswith("/value")]
     salida = {}
     for _, fila in df.iterrows():
-        salida[fila["client_request_id"]] = {c[: -len("/value")]: fila[c] for c in valores}
+        datos = {c[: -len("/value")]: _simple(fila[c]) for c in valores}
+        respuesta = fila.get("response")
+        datos["estado_obtenido"] = respuesta.get("estado") if isinstance(respuesta, dict) else None
+        salida[fila["client_request_id"]] = datos
     return salida
 
 
 def evaluar(args) -> dict:
     nombre_modelo = args.modelo or os.environ["LLM_MODEL_BASICO"]
-    config = ev.ConfigEval(modelo=nombre_modelo, prompt=args.prompt, arquitectura=args.arquitectura)
+    config = ev.ConfigEval(
+        modelo=nombre_modelo,
+        prompt=args.prompt,
+        arquitectura=args.arquitectura,
+        metodo=args.metodo,
+    )
     ruta = ev.DATASETS[args.dataset]
     datos = ev.cargar_dataset(args.dataset, args.ids)
     juez = None if args.sin_juez else ev.modelo_del_juez(args.juez)
@@ -125,6 +140,8 @@ def evaluar(args) -> dict:
         "repeticiones": args.repeticiones,
     }
     base = f"{args.dataset}-{args.prompt}-{nombre_modelo.split('/')[-1]}"
+    if args.metodo != "function_calling":
+        base += f"-{args.metodo}"
     grupo = datetime.now().strftime("%Y%m%d-%H%M%S")
     print(f"MLflow: {uri}\nparámetros: {json.dumps(params, ensure_ascii=False)}\n")
 
@@ -170,6 +187,7 @@ def evaluar(args) -> dict:
         "runs": runs,
         "grupo": grupo,
         "metricas_por_repeticion": metricas_por_rep,
+        "filas_por_repeticion": filas_por_rep,  # caso -> valores, por repetición
         "variabilidad": variabilidad,
         "fallos": _fallos(filas_por_rep),
     }
@@ -232,6 +250,12 @@ def main() -> int:
     )
     ap.add_argument("--prompt", default="v1", help="versión del prompt de extracción")
     ap.add_argument("--arquitectura", default="extraccion_reglas", choices=ev.ARQUITECTURAS)
+    ap.add_argument(
+        "--metodo",
+        default="function_calling",
+        choices=ev.METODOS,
+        help="método de salida estructurada del LLM",
+    )
     ap.add_argument(
         "--juez", default=None, help="id de OpenRouter del juez (por omisión LLM_MODEL_MAYOR)"
     )

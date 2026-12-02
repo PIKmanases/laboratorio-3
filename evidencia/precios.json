@@ -1,0 +1,26 @@
+{
+  "fecha": "2026-12-01T01:34:35",
+  "fuente": "OpenRouter GET /models",
+  "modelos": {
+    "inclusionai/ling-3.0-flash": {
+      "usd_por_millon_entrada": 0.020999999999999998,
+      "usd_por_millon_salida": 0.063
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "usd_por_millon_entrada": 0.02,
+      "usd_por_millon_salida": 0.19999999999999998
+    },
+    "mistralai/mistral-nemo": {
+      "usd_por_millon_entrada": 0.029,
+      "usd_por_millon_salida": 0.03
+    },
+    "z-ai/glm-5.3-flash": {
+      "usd_por_millon_entrada": 0.0356,
+      "usd_por_millon_salida": 0.08149999999999999
+    },
+    "anthropic/claude-haiku-5.5": {
+      "usd_por_millon_entrada": 0.09999999999999999,
+      "usd_por_millon_salida": 0.5
+    }
+  }
+}
