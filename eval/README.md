@@ -4,7 +4,7 @@
 |---|---|---|---|
 | **dev** | `ejemplos/mensajes_dev.jsonl` | `D001`–`D084` | Iterar el prompt y las reglas. Ya se ha mirado mucho: sus números están inflados. |
 | **propios** | `eval/casos_propios.jsonl` | `E001`–`E068` | **Solo medir.** Escrito aparte, con un esperado independiente del sistema. |
-| **reserva** | `eval/casos_reserva.jsonl` | (aún no existe) | Evaluación final. No se mira ni se mide hasta entonces. |
+| **reserva** | `eval/casos_reserva.jsonl` | `R001`–`R043` | Evaluación final. Se corrió UNA vez con la configuración elegida (`evidencia/reserva.json`). |
 
 ## Reglas para no engañarse
 
