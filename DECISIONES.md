@@ -278,8 +278,8 @@ pandas 3 (CI) un valor ausente llega como `NaN`, que en Python es verdadero, y e
   `+cambios` si el árbol está sucio), versión de MLflow y repeticiones. `evaluar.py` usa el servidor de
   `MLFLOW_TRACKING_URI` si responde y, si no, un sqlite local en `eval/.mlflow/` (ignorado por git). Los
   resúmenes quedan en `eval/resultados/`. Límite: el LLM no es determinista aunque la temperatura sea 0.
-- **Conjunto `reserva`**: `--dataset reserva` está soportado pero `eval/casos_reserva.jsonl` no existe: es
-  para la evaluación final, se escribirá aparte y no se mirará hasta entonces. Hoy da un error claro.
+- **Conjunto `reserva`**: `eval/casos_reserva.jsonl` (R001–R043) es para la evaluación final: se corre UNA
+  vez, con la configuración ya elegida (resultado en "Elección del modelo").
 
 ### Variabilidad (3 corridas idénticas por conjunto; `ling-3.0-flash`, prompt `v1`)
 
@@ -374,8 +374,12 @@ que debía ir a revisión (0.00 % de `confirmacion_erronea` en las seis).
   configuraciones (`evidencia/resumen_2rondas.md`: `ling-json` 0.980, ahorro 21 %).
 - Son 152 casos (84 + 68) que ya se habían usado para otras decisiones del proyecto, y los IC son por caso
   (no por llamada). `claude-haiku-5.5` cuesta 5.6x y no mejora (0.954).
-- **El conjunto de reserva NO se ha corrido.** `eval/casos_reserva.jsonl` (43 casos, `R001–R043`, escritos antes
-  de comparar, con esperado independiente) quedó listo, pero la corrida única con la configuración ganadora
-  está pendiente: `python eval/evaluar.py --dataset reserva --modelo inclusionai/ling-3.0-flash --metodo
-  json_schema`. Mientras no se corra, no hay una medida limpia de la configuración elegida.
+- **Reserva, corrida UNA vez** (`evidencia/reserva.json`; 43 casos `R001–R043`, escritos antes de comparar, con
+  esperado independiente; configuración ganadora `ling-3.0-flash` + `json_schema`, **sin juez** del mensaje
+  por falta de crédito): `pedido_exacto` 43/43 (1.000), `extraccion_valida` 1.000, `sin_datos_inventados`
+  1.000, costo 0.000126 USD por caso, latencia media 6.9 s, p95 12.7 s (máx. 33.2 s; cumple el p95 ≤ 20 s).
+  Una sola repetición: no mide la variabilidad entre corridas (en dev/propios fue de 0.7–1.7 pts), y el 1.000
+  es sobre solo 43 casos, así que no demuestra una exactitud perfecta; confirma que no hay una caída
+  respecto de dev/propios (0.980). Los casos de la reserva los escribí yo antes de comparar, pero pueden ser
+  más fáciles que los de `propios`. Tampoco se calificó `mensaje_cliente` con el juez en este conjunto.
 

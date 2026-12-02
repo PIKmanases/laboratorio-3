@@ -251,6 +251,12 @@ def main() -> int:
     ap.add_argument("--prompt", default="v1", help="versión del prompt de extracción")
     ap.add_argument("--arquitectura", default="extraccion_reglas", choices=ev.ARQUITECTURAS)
     ap.add_argument(
+        "--metodo",
+        default="function_calling",
+        choices=ev.METODOS,
+        help="método de salida estructurada del LLM",
+    )
+    ap.add_argument(
         "--juez", default=None, help="id de OpenRouter del juez (por omisión LLM_MODEL_MAYOR)"
     )
     ap.add_argument(
