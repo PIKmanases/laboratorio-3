@@ -58,6 +58,17 @@ pip install -r requirements.txt
 cp .env.example .env        # completar OPENROUTER_API_KEY y los IDs de modelo
 ```
 
+## Docker
+
+```bash
+cp .env.example .env        # completar OPENROUTER_API_KEY y los modelos
+docker compose up --build   # API en :8000, MLflow en :5000 (la 1.ª vez MLflow tarda 1-2 min)
+```
+
+La imagen de la API (`Dockerfile`) usa `python:3.12.16-slim-bookworm`, corre sin root y solo lleva `src/` y
+`datos/`; `.env` nunca entra a la imagen. MLflow es la imagen oficial `ghcr.io/mlflow/mlflow:v3.18.0` y guarda
+sus datos en el volumen `mlflow-datos`.
+
 ## Hoja de ruta
 
 1. Datos sintéticos: catálogo, clientes, políticas y mensajes etiquetados.
